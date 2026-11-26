@@ -30,6 +30,7 @@ DEVICES_READ = "devices.read"
 DEVICES_CREATE = "devices.create"
 DEVICES_UPDATE = "devices.update"
 DEVICES_DELETE = "devices.delete"
+DEVICES_ISSUE_CREDENTIAL = "devices.issue_credential"
 DEVICE_OTA = "device.ota"
 USERDEVICES_READ = "userdevices.read"
 USERDEVICES_CREATE = "userdevices.create"
@@ -57,6 +58,7 @@ PERMISSIONS = frozenset({
     DEVICES_CREATE,
     DEVICES_UPDATE,
     DEVICES_DELETE,
+    DEVICES_ISSUE_CREDENTIAL,
     DEVICE_OTA,
     USERDEVICES_READ,
     USERDEVICES_CREATE,

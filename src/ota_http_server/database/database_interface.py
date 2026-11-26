@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import Protocol
 
 from ota_http_server.core.data_models import User, Project, ProjectListItem, Target, Device, DeviceListItem, UserDevice, Firmware, FirmwareListItem, FirmwareDeleteInfo
+from ota_http_server.database.device_checkins import CheckIn, CheckInResult
 
 class DatabaseInterface(Protocol):
 
@@ -136,6 +137,15 @@ class DatabaseInterface(Protocol):
         ...
 
     def device_add(self, device: Device) -> Device:
+        ...
+
+    def device_set_credential(self, device_id: int, verifier: str) -> bool:
+        ...
+
+    def device_check_in(self, verifier: str, report: CheckIn) -> CheckInResult:
+        ...
+
+    def device_checkins(self, device_id: int) -> list[dict[str, str | None]]:
         ...
 
     def device_change_target_by_id(self, id: int, target_id: int) -> None:

@@ -5,11 +5,13 @@ from __future__ import annotations
 from flask import Blueprint, jsonify, request
 
 from ota_http_server.core.data_models import Device
+from ota_http_server.device.credentials import new_credential
 from ota_http_server.target.target_service import DEFAULT_TARGET_NAME
 
 from .authorization import (
     DEVICES_CREATE,
     DEVICES_DELETE,
+    DEVICES_ISSUE_CREDENTIAL,
     DEVICES_READ,
     DEVICES_UPDATE,
     require_permission,
@@ -112,6 +114,7 @@ def create_device():
     except ValueError as exc:
         return error_response(400, str(exc))
 
+    credential, verifier = new_credential()
     device = Device(
         id=None,
         uuid=uuid,
@@ -124,6 +127,7 @@ def create_device():
         is_active=True,
         created_at=None,
         updated_at=None,
+        credential_hash=verifier,
     )
 
     try:
@@ -134,7 +138,20 @@ def create_device():
         # a referenced project or target foreign key does not exist
         return error_response(400, str(exc))
 
-    return jsonify(device_to_dict(created)), 201
+    response = jsonify({**device_to_dict(created), "credential": credential})
+    response.headers["Cache-Control"] = "no-store"
+    return response, 201
+
+
+@api_v1_devices.route("/<int:device_id>/credential", methods=["POST"])
+@require_permission(DEVICES_ISSUE_CREDENTIAL)
+def issue_device_credential(device_id: int):
+    credential, verifier = new_credential()
+    if not get_db().device_set_credential(device_id, verifier):
+        return error_response(404, f"Device id={device_id} not found")
+    response = jsonify({"id": device_id, "credential": credential})
+    response.headers["Cache-Control"] = "no-store"
+    return response, 200
 
 
 @api_v1_devices.route("/<int:device_id>", methods=["GET"])
@@ -144,6 +161,15 @@ def get_device(device_id: int):
     if device is None:
         return error_response(404, f"Device id={device_id} not found")
     return jsonify(device_to_dict(device)), 200
+
+
+@api_v1_devices.route("/<int:device_id>/check-ins", methods=["GET"])
+@require_permission(DEVICES_READ)
+def device_checkins(device_id: int):
+    db = get_db()
+    if db.device_get_by_id(device_id) is None:
+        return error_response(404, f"Device id={device_id} not found")
+    return jsonify({"check_ins": db.device_checkins(device_id)}), 200
 
 
 @api_v1_devices.route("/<int:device_id>", methods=["PATCH"])

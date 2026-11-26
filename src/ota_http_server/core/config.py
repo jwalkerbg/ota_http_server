@@ -1066,7 +1066,7 @@ class Config:
                     if config_cli.device_uuid is not None:
                         self.config["parameters"]["device_uuid"] = config_cli.device_uuid
                 # get
-                if config_cli.device_command == "get":
+                if config_cli.device_command in ("get", "issue-credential"):
                     if config_cli.device_id is not None:
                         self.config["parameters"]["device_id"] = config_cli.device_id
                     if config_cli.device_uuid is not None:
@@ -1472,6 +1472,10 @@ For use behind a reverse proxy with SSL termination, you can disable certificate
     add_device_parser.add_argument("--version", dest="device_current_version", type=str, required=False, help="Optional version of the device's firmware")
     add_device_parser.add_argument("--target-id", dest="target_id", type=int, required=False, help="ID of the target the device is related to")
     add_device_parser.add_argument("--target-name", dest="target_name", type=str, required=False, help="Name of the target the device is related to. --target-id takes precedence.")
+    credential_parser = device_subparsers.add_parser(name="issue-credential", help="Issue a new device check-in credential")
+    credential_group = credential_parser.add_mutually_exclusive_group(required=True)
+    credential_group.add_argument("--id", dest="device_id", type=int, help="Device ID")
+    credential_group.add_argument("--uuid", dest="device_uuid", type=str, help="Device UUID")
     change_target_device_parser = device_subparsers.add_parser(name="change-target", help="Change device target")
     change_target_device_parser.add_argument("--id", dest="device_id", type=int, required=False, help="ID of the device whose target will be changed")
     change_target_device_parser.add_argument("--uuid", dest="device_uuid", type=str, required=False, help="UUIDv4 of the device whose target will be changed")

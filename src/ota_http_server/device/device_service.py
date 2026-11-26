@@ -7,6 +7,7 @@ from ota_http_server.core.formatters import DeviceFormatter, DeviceListItemForma
 from ota_http_server.logger import get_app_logger
 from ota_http_server.logger.admin_activity_logger import normalize_admin_activity_action
 from ota_http_server.target.target_service import DEFAULT_TARGET_NAME
+from ota_http_server.device.credentials import new_credential
 
 logger = get_app_logger(__name__)
 
@@ -24,6 +25,7 @@ class DeviceService:
         # these handlers expect their parameters in self.cfg.config
         handlers= {
             "add": self._add_device,
+            "issue-credential": self._issue_credential,
             "change-target": self._change_target,
             "enable": self._enable_device,
             "disable": self._disable_device,
@@ -74,6 +76,7 @@ class DeviceService:
             current_version = "0.0.0"
         target_id = self._resolve_target_id()
 
+        credential, verifier = new_credential()
         device = Device(
             id=None,
             uuid=uuid,
@@ -85,11 +88,30 @@ class DeviceService:
             last_seen=None,
             is_active=True,
             created_at=None,
-            updated_at=None
+            updated_at=None,
+            credential_hash=verifier,
             )
 
         db_service: DatabaseService = self.cfg.config["db_service"]
         db_service.device_add(device)
+        print(f"Device credential (shown once): {credential}")
+
+    def _issue_credential(self) -> None:
+        db_service: DatabaseService = self.cfg.config["db_service"]
+        device_id = self.cfg.config["parameters"].get("device_id")
+        uuid = self.cfg.config["parameters"].get("device_uuid")
+        if device_id is not None:
+            device = db_service.device_get_by_id(device_id)
+        elif uuid is not None:
+            device = db_service.device_get_by_name(uuid)
+        else:
+            raise ValueError("Device id or uuid must be provided")
+        if device is None or device.id is None:
+            raise ValueError("Device not found")
+        credential, verifier = new_credential()
+        if not db_service.device_set_credential(device.id, verifier):
+            raise ValueError("Device not found")
+        print(f"Device credential (shown once): {credential}")
 
     def _resolve_target_id(self) -> int:
         db_service: DatabaseService = self.cfg.config["db_service"]

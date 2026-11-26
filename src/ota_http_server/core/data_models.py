@@ -2,7 +2,7 @@
 
 from typing import Any, Dict, Optional
 from datetime import datetime
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from ota_http_server.core.config import Config
@@ -142,6 +142,7 @@ class Device:
     is_active: bool     # Disable OTA for this device
     created_at: Optional[datetime]
     updated_at: Optional[datetime]  # Audit information
+    credential_hash: Optional[str] = field(default=None, repr=False)
 
     def __str__(self) -> str:
         status = "active" if self.is_active else "disabled"

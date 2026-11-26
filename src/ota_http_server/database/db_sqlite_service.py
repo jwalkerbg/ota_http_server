@@ -9,6 +9,7 @@ from ota_http_server.core.config import Config
 from ota_http_server.core.countries import normalize_country
 from ota_http_server.core.user_fields import validate_user_name
 from ota_http_server.database.migration_sqlite3_runner import MigrationRunner
+from ota_http_server.database.device_checkins import CheckIn, CheckInResult, list_checkins, record_checkin, set_credential
 from ota_http_server.core.data_models import ProjectListItem, User, Project, Target, Device, DeviceListItem, UserDevice, Firmware, FirmwareListItem, FirmwareDeleteInfo
 from ota_http_server.core.data_models import AppPaths
 from ota_http_server.logger import get_app_logger
@@ -1110,9 +1111,10 @@ class DatabaseSqliteService:
                         last_seen,
                         is_active,
                         created_at,
-                        updated_at
+                        updated_at,
+                        credential_hash
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         device.id,
@@ -1125,7 +1127,8 @@ class DatabaseSqliteService:
                         None,
                         int(device.is_active),
                         now.isoformat(),
-                        None
+                        None,
+                        device.credential_hash
                     )
                 )
 
@@ -1157,6 +1160,18 @@ class DatabaseSqliteService:
             raise DatabaseError(
                 f"Database error creating device '{device.uuid}'"
             ) from e
+
+    def device_set_credential(self, device_id: int, verifier: str) -> bool:
+        with self._connect() as conn:
+            return set_credential(conn, "?", device_id, verifier)
+
+    def device_check_in(self, verifier: str, report: CheckIn) -> CheckInResult:
+        with self._connect() as conn:
+            return record_checkin(conn, "sqlite", verifier, report)
+
+    def device_checkins(self, device_id: int) -> list[dict[str, str | None]]:
+        with self._connect() as conn:
+            return list_checkins(conn, "?", device_id)
 
     def _device_enable_disable(self, column: str, parameter: int | str, op: bool):
 

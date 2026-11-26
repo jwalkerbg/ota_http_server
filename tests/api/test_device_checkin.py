@@ -1,0 +1,151 @@
+import uuid
+from types import SimpleNamespace
+
+import pytest
+
+from ota_http_server.device.credentials import credential_hash
+from ota_http_server.device.device_service import DeviceService
+
+
+@pytest.fixture()
+def provisioned(authenticated_client, project):
+    response = authenticated_client.post(
+        "/api/v1/devices", json={"uuid": "checkin-device", "project_id": project.id}
+    )
+    assert response.status_code == 201
+    return response.get_json()
+
+
+def report(**changes):
+    return {
+        "event_id": str(uuid.uuid4()),
+        "current_version": "2.1.0",
+        "health": "healthy",
+        **changes,
+    }
+
+
+def send(client, credential, data):
+    return client.post(
+        "/api/v1/ota/check-in",
+        headers={"Authorization": f"Bearer {credential}"},
+        json=data,
+    )
+
+
+@pytest.mark.parametrize("update", [
+    None,
+    {"target_version": "2.1.0", "result": "installed"},
+    {"target_version": "3.0.0", "result": "failed"},
+])
+def test_checkin_records_state_and_idempotent_retry(client, db, provisioned, update):
+    credential = provisioned["credential"]
+    data = report()
+    if update:
+        data["update"] = update
+    response = send(client, credential, data)
+    assert response.status_code == 200
+    assert response.get_json()["status"] == "accepted"
+    device = db.device_get_by_id(provisioned["id"])
+    assert device.current_version == "2.1.0"
+    assert device.last_seen is not None
+    retry = send(client, credential, data)
+    assert retry.get_json()["status"] == "duplicate"
+    assert db.device_get_by_id(provisioned["id"]).last_seen == device.last_seen
+    conflict = send(client, credential, {**data, "health": "degraded"})
+    assert conflict.status_code == 409
+    with db._database._connect() as conn:
+        row = conn.execute(
+            "SELECT health, target_version, result FROM device_checkins WHERE device_id = ?",
+            (device.id,),
+        ).fetchone()
+        assert tuple(row) == ("healthy", update["target_version"] if update else None, update["result"] if update else None)
+
+
+def test_credentials_not_exposed_and_rotation(client, authenticated_client, db, provisioned):
+    device_id = provisioned["id"]
+    secret = provisioned["credential"]
+    with db._database._connect() as conn:
+        stored = conn.execute("SELECT credential_hash FROM devices WHERE id = ?", (device_id,)).fetchone()[0]
+    assert stored == credential_hash(secret)
+    assert stored != secret
+    assert "credential" not in authenticated_client.get(f"/api/v1/devices/{device_id}").get_json()
+    assert send(client, "wrong", report()).status_code == 401
+    rotation = authenticated_client.post(f"/api/v1/devices/{device_id}/credential")
+    assert rotation.status_code == 200
+    replacement = rotation.get_json()["credential"]
+    assert replacement != secret
+    assert send(client, secret, report()).status_code == 401
+    assert send(client, replacement, report()).status_code == 200
+    db.device_disable_by_id(device_id)
+    assert send(client, replacement, report()).status_code == 401
+
+
+def test_retry_of_older_event_does_not_overwrite_newer_state(client, db, provisioned):
+    credential = provisioned["credential"]
+    older = report(current_version="1.0")
+    newer = report(current_version="2.0")
+    assert send(client, credential, older).status_code == 200
+    assert send(client, credential, newer).status_code == 200
+    assert send(client, credential, older).get_json()["status"] == "duplicate"
+    assert db.device_get_by_id(provisioned["id"]).current_version == "2.0"
+
+
+def test_history_is_available_to_authorized_user(authenticated_client, client, provisioned):
+    data = report(update={"target_version": "3.0.0", "result": "failed"})
+    assert send(client, provisioned["credential"], data).status_code == 200
+    response = authenticated_client.get(f"/api/v1/devices/{provisioned['id']}/check-ins")
+    assert response.status_code == 200
+    events = response.get_json()["check_ins"]
+    assert len(events) == 1
+    assert events[0]["event_id"] == data["event_id"]
+    assert events[0]["result"] == "failed"
+
+
+def test_credential_issuance_requires_admin(client, make_user, provisioned):
+    operator = make_user(username="checkin-operator", role="operator")
+    token = client.application.extensions["user_auth_service"].create_access_token(operator)
+    response = client.post(
+        f"/api/v1/devices/{provisioned['id']}/credential",
+        headers={"Authorization": f"Bearer {token.token}"},
+    )
+    assert response.status_code == 403
+
+
+@pytest.mark.parametrize("changes", [
+    {"event_id": "not-a-uuid"},
+    {"health": "unknown"},
+    {"current_version": ""},
+    {"update": {"target_version": "2.0.0", "result": "installed"}},
+    {"update": {"target_version": "2.1.0", "result": "unknown"}},
+    {"device_id": "another-device"},
+])
+def test_invalid_reports_are_rejected(client, provisioned, changes):
+    assert send(client, provisioned["credential"], report(**changes)).status_code == 400
+
+
+def test_missing_device_credential(client):
+    assert client.post("/api/v1/ota/check-in", json=report()).status_code == 401
+
+
+def test_existing_device_can_be_provisioned(authenticated_client, client, device):
+    response = authenticated_client.post(f"/api/v1/devices/{device.id}/credential")
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+    assert send(client, response.get_json()["credential"], report()).status_code == 200
+
+
+def test_cli_created_device_can_check_in(capsys, client, db, project):
+    cfg = SimpleNamespace(config={
+        "device_command": "add",
+        "parameters": {
+            "device_uuid": "cli-created", "device_pid": project.id,
+            "device_model": None, "device_serial_number": None,
+            "device_current_version": None, "target_id": None, "target_name": None,
+        },
+        "db_service": db,
+    })
+    DeviceService(cfg).command_handler()
+    credential = capsys.readouterr().out.strip().split(": ", 1)[1]
+    assert send(client, credential, report()).status_code == 200
+    assert db.device_get_by_name("cli-created").current_version == "2.1.0"

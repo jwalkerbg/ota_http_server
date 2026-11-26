@@ -56,6 +56,13 @@ def test_parse_args_device_change_target_command(monkeypatch):
     assert parsed.target_id == 4
 
 
+def test_parse_args_device_issue_credential(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["ota_http_server", "device", "issue-credential", "--uuid", "existing"])
+    parsed = parse_args()
+    assert parsed.device_command == "issue-credential"
+    assert parsed.device_uuid == "existing"
+
+
 def test_parse_args_firmware_change_target_command(monkeypatch):
     monkeypatch.setattr(
         sys,
@@ -84,7 +91,7 @@ def test_parse_args_firmware_change_target_command(monkeypatch):
     assert parsed.target_name == "ESP32"
 
 
-def test_device_add_uses_default_target_when_not_specified():
+def test_device_add_uses_default_target_when_not_specified(capsys):
     cfg = SimpleNamespace()
     cfg.config = {
         "parameters": {
@@ -106,6 +113,24 @@ def test_device_add_uses_default_target_when_not_specified():
     cfg.config["db_service"].device_add.assert_called_once()
     stored_device = cfg.config["db_service"].device_add.call_args.args[0]
     assert stored_device.target_id == 1
+    secret = capsys.readouterr().out.strip().split(": ", 1)[1]
+    from ota_http_server.device.credentials import credential_hash
+    assert stored_device.credential_hash == credential_hash(secret)
+
+
+def test_issue_device_credential_by_uuid(capsys):
+    from ota_http_server.device.credentials import credential_hash
+
+    db = MagicMock()
+    db.device_get_by_name.return_value = SimpleNamespace(id=42)
+    db.device_set_credential.return_value = True
+    cfg = SimpleNamespace(config={
+        "parameters": {"device_id": None, "device_uuid": "existing"},
+        "db_service": db,
+    })
+    DeviceService(cfg)._issue_credential()
+    secret = capsys.readouterr().out.strip().split(": ", 1)[1]
+    db.device_set_credential.assert_called_once_with(42, credential_hash(secret))
 
 
 def test_device_change_target_uses_target_name_lookup():

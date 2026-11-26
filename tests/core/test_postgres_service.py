@@ -18,6 +18,7 @@ from ota_http_server.core.data_models import Device, Firmware, Project, Target, 
 from ota_http_server.database import db_postgres_service as m
 from ota_http_server.database.database_interface import DatabaseInterface
 from ota_http_server.database.db_ssl import get_postgres_ssl_kwargs
+from ota_http_server.database.device_checkins import CheckIn
 
 MIGRATIONS_DIR = (
     Path(__file__).parents[2]
@@ -111,6 +112,18 @@ def test_pool_uses_configured_size(db):
     assert (pool.min_size, pool.max_size) == (1, 1)
 
 
+def test_device_checkin_and_credential_rotation(db):
+    device = _device(db, _project(db, _user(db)))
+    assert db.device_set_credential(device.id, "a" * 64)
+    report = CheckIn("12345678-1234-1234-1234-123456789abc", "2.0", "healthy", "2.0", "installed")
+    assert db.device_check_in("a" * 64, report) == "accepted"
+    assert db.device_check_in("a" * 64, report) == "duplicate"
+    assert db.device_get_by_id(device.id).current_version == "2.0"
+    assert db.device_checkins(device.id)[0]["result"] == "installed"
+    assert db.device_set_credential(device.id, "b" * 64)
+    assert db.device_check_in("a" * 64, report) == "unauthorized"
+
+
 def test_implements_database_interface():
     for name, _ in inspect.getmembers(DatabaseInterface, inspect.isfunction):
         if not name.startswith("_"):
@@ -119,7 +132,7 @@ def test_implements_database_interface():
 
 def test_migrate_is_idempotent_and_rolls_back(db):
     db.migrate()
-    for _ in range(9):
+    for _ in range(10):
         db.rollback()
     with psycopg.connect(
         host=_ENV["pghost"], port=_ENV["pgport"], dbname=_ENV["pgdatabase"],

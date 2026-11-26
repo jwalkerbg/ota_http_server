@@ -29,6 +29,7 @@ from ota_http_server.database.mysql_sql_tracing import (
     with_mysql_sql_tracing,
 )
 from ota_http_server.database.db_ssl import get_mysql_ssl_kwargs
+from ota_http_server.database.device_checkins import CheckIn, CheckInResult, list_checkins, record_checkin, set_credential
 from ota_http_server.database.migration_mysql_runner import MigrationMySQLRunner
 from ota_http_server.logger import get_app_logger
 
@@ -1076,9 +1077,10 @@ class DatabaseMySQLService:
                         last_seen,
                         is_active,
                         created_at,
-                        updated_at
+                        updated_at,
+                        credential_hash
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     (
                         device.uuid,
@@ -1091,6 +1093,7 @@ class DatabaseMySQLService:
                         int(device.is_active),
                         now.isoformat(),
                         None,
+                        device.credential_hash,
                     ),
                 )
                 conn.commit()
@@ -1115,6 +1118,18 @@ class DatabaseMySQLService:
             raise DatabaseError(
                 f"Database error creating device '{device.uuid}'"
             ) from e
+
+    def device_set_credential(self, device_id: int, verifier: str) -> bool:
+        with self._connect() as conn:
+            return set_credential(conn, "%s", device_id, verifier)
+
+    def device_check_in(self, verifier: str, report: CheckIn) -> CheckInResult:
+        with self._connect() as conn:
+            return record_checkin(conn, "mysql", verifier, report)
+
+    def device_checkins(self, device_id: int) -> list[dict[str, str | None]]:
+        with self._connect() as conn:
+            return list_checkins(conn, "%s", device_id)
 
     def _device_enable_disable(self, column: str, parameter: int | str, op: bool):
         if column not in ("id", "uuid"):

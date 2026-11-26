@@ -17,7 +17,7 @@ from ota_http_server.core.user_auth_service import UserAuthService
 from .authorization import set_current_user
 
 #: Endpoints that must remain reachable without authentication.
-PUBLIC_ENDPOINTS = frozenset({"api_v1_auth.login"})
+PUBLIC_ENDPOINTS = frozenset({"api_v1_auth.login", "api_v1_ota.check_in"})
 
 
 def get_user_auth_service() -> UserAuthService:

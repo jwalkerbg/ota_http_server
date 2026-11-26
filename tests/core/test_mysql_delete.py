@@ -14,6 +14,7 @@ import pytest
 from ota_http_server.core.data_models import Device, Firmware, Project, User, UserDevice
 from ota_http_server.database import db_mysql_service as m
 from ota_http_server.database.db_ssl import get_mysql_ssl_kwargs
+from ota_http_server.database.device_checkins import CheckIn
 
 MIGRATIONS_DIR = (
     Path(__file__).parents[2]
@@ -102,6 +103,18 @@ def test_user_name_and_country(db):
     assert [u.username for u in db.user_get_list(is_active=True, name="petrov", country="BG")] == ["alice"]
     with pytest.raises(ValueError):
         db.user_update_by_id(user.id, country="ZZ")
+
+
+def test_device_checkin_and_credential_rotation(db):
+    device = _device(db, _project(db, _user(db)))
+    assert db.device_set_credential(device.id, "a" * 64)
+    report = CheckIn("12345678-1234-1234-1234-123456789abc", "2.0", "healthy", "2.0", "installed")
+    assert db.device_check_in("a" * 64, report) == "accepted"
+    assert db.device_check_in("a" * 64, report) == "duplicate"
+    assert db.device_get_by_id(device.id).current_version == "2.0"
+    assert db.device_checkins(device.id)[0]["result"] == "installed"
+    assert db.device_set_credential(device.id, "b" * 64)
+    assert db.device_check_in("a" * 64, report) == "unauthorized"
 
 
 def test_delete_user_by_id_and_username(db):

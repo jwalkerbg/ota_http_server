@@ -4,6 +4,7 @@ from datetime import datetime
 
 from ota_http_server.core.config import Config
 from ota_http_server.database.database_interface import DatabaseInterface
+from ota_http_server.database.device_checkins import CheckIn, CheckInResult
 from ota_http_server.core.data_models import User, Project, ProjectListItem, Target, Device, DeviceListItem, UserDevice, Firmware, FirmwareListItem, FirmwareDeleteInfo
 from ota_http_server.logger import get_app_logger
 
@@ -185,6 +186,15 @@ class DatabaseService:
 
     def device_add(self, device: Device) -> Device:
         return self._database.device_add(device=device)
+
+    def device_set_credential(self, device_id: int, verifier: str) -> bool:
+        return self._database.device_set_credential(device_id, verifier)
+
+    def device_check_in(self, verifier: str, report: CheckIn) -> CheckInResult:
+        return self._database.device_check_in(verifier, report)
+
+    def device_checkins(self, device_id: int) -> list[dict[str, str | None]]:
+        return self._database.device_checkins(device_id)
 
     def device_change_target_by_id(self, id: int, target_id: int) -> None:
         return self._database.device_change_target_by_id(id=id, target_id=target_id)
