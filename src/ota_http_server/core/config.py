@@ -144,6 +144,7 @@ class ConfigDict(TypedDict):
 # config CLI validation, API authorization) so there is a single source
 # of truth for what roles exist.
 USER_ROLES = frozenset({"admin", "manager", "viewer", "operator"})
+FIRMWARE_CHANNELS = ("stable", "beta", "dev")
 _MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "database" / "migrations"
 
 class Config:
@@ -1540,7 +1541,7 @@ For use behind a reverse proxy with SSL termination, you can disable certificate
     add_firmware_parser.add_argument("--version", dest="firmware_version", type=str, required=True, help="Version of the firmware")
     add_firmware_parser.add_argument("--file", dest="firmware_file", type=str, required=True, help="Firmware filename without path elements")
     add_firmware_parser.add_argument("--notes", dest="firmware_release_notes", type=str, required=False, help="Release notes for the firmware")
-    add_firmware_parser.add_argument("--channel", dest="firmware_release_channel", type=str, choices=["stable", "dev", "beta"], default="stable", required=False, help="Release channel for the firmware (e.g., stable, dev, beta)")
+    add_firmware_parser.add_argument("--channel", dest="firmware_release_channel", type=str, choices=FIRMWARE_CHANNELS, default="stable", required=False, help="Release channel for the firmware (e.g., stable, dev, beta)")
     add_firmware_parser.add_argument("--target-id", dest="target_id", type=int, required=False, help="ID of the target the firmware is related to")
     add_firmware_parser.add_argument("--target-name", dest="target_name", type=str, required=False, help="Name of the target the firmware is related to. --target-id takes precedence.")
     change_target_firmware_parser = firmware_subparsers.add_parser("change-target", help="Change firmware target")

@@ -2,8 +2,11 @@
 
 import hashlib
 import io
+import sys
 
 import pytest
+
+from ota_http_server.core.config import parse_args
 
 
 @pytest.fixture(autouse=True)
@@ -92,6 +95,25 @@ def test_upload_firmware_invalid_channel(client, project):
     response = _upload(client, project.id, channel="nightly")
 
     assert response.status_code == 400
+
+
+@pytest.mark.parametrize("channel", ["stable", "beta", "dev", "nightly"])
+def test_firmware_channel_validation_agrees_between_cli_and_api(client, project, monkeypatch, channel):
+    argv = [
+        "ota_http_server", "firmware", "add",
+        "--pid", str(project.id), "--version", "1.0", "--file", "firmware.bin",
+        "--channel", channel,
+    ]
+    monkeypatch.setattr(sys, "argv", argv)
+    if channel == "nightly":
+        with pytest.raises(SystemExit):
+            parse_args()
+        assert client.get(f"/api/v1/firmware?channel={channel}").status_code == 400
+        assert _upload(client, project.id, channel=channel).status_code == 400
+    else:
+        assert parse_args().firmware_release_channel == channel
+        assert client.get(f"/api/v1/firmware?channel={channel}").status_code == 200
+        assert _upload(client, project.id, channel=channel).status_code == 201
 
 
 def test_upload_firmware_unsafe_filename(client, project):

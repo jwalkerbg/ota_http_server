@@ -7,6 +7,7 @@ from pathlib import Path
 
 from flask import Blueprint, jsonify, request, send_file
 
+from ota_http_server.core.config import FIRMWARE_CHANNELS
 from ota_http_server.core.data_models import Firmware
 from ota_http_server.firmware.filename_validation import validate_firmware_filename
 from ota_http_server.target.target_service import DEFAULT_TARGET_NAME
@@ -37,9 +38,6 @@ from .common import (
 )
 
 api_v1_firmware = Blueprint("api_v1_firmware", __name__, url_prefix="/api/v1/firmware")
-
-FIRMWARE_CHANNELS = ("stable", "beta", "dev")
-
 
 def _save_with_sha256(stream, destination: Path) -> str:
     """Write the upload stream to destination, returning its SHA-256 hex digest."""
