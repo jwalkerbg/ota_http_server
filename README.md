@@ -1,6 +1,15 @@
 # OTA Firmware Server
 
+A self-hosted OTA firmware management server for IoT devices such as ESP32.
+
+Upload, organize and securely distribute firmware releases to your devices through
+a REST API and HTTP/HTTPS firmware endpoints.
+
+Built with Python and Flask, with JWT authentication, device/project management,
+SQLite/MySQL/PostgreSQL support and Apache reverse-proxy/load-balancing support.
+
 - [OTA Firmware Server](#ota-firmware-server)
+  - [Why another OTA server?](#why-another-ota-server)
   - [🗺 Architecture](#-architecture)
   - [🚀 Quick Start (source installation)](#-quick-start-source-installation)
     - [Prerequisites](#prerequisites)
@@ -16,11 +25,15 @@
   - [Database Migrations](#database-migrations)
   - [Command-Line Interface](#command-line-interface)
     - [Global and server options](#global-and-server-options)
+      - [MySQL](#mysql)
+      - [PostgreSQL](#postgresql)
+      - [Abstract SSL Configuration for Databases](#abstract-ssl-configuration-for-databases)
     - [Database operations](#database-operations)
     - [User operations](#user-operations)
     - [Project operations](#project-operations)
     - [Target operations](#target-operations)
     - [Device operations](#device-operations)
+    - [User-device permission operations](#user-device-permission-operations)
     - [Firmware operations](#firmware-operations)
     - [Administrative activity logging](#administrative-activity-logging)
   - [Editable project - directory Structure](#editable-project---directory-structure)
@@ -44,7 +57,6 @@
     - [JWT claims used by the current implementation](#jwt-claims-used-by-the-current-implementation)
     - [Token verification rules](#token-verification-rules)
     - [Token usage by devices](#token-usage-by-devices)
-    - [Version metadata endpoints](#version-metadata-endpoints)
     - [Audit logging](#audit-logging)
     - [Security notes](#security-notes)
     - [Recommended additions and implementation notes](#recommended-additions-and-implementation-notes)
@@ -54,12 +66,19 @@
     - [General conventions](#general-conventions)
     - [System endpoints](#system-endpoints)
     - [REST API users](#rest-api-users)
+    - [Password policy](#password-policy)
     - [REST API projects](#rest-api-projects)
     - [REST API devices](#rest-api-devices)
+    - [Device check-in](#device-check-in)
+    - [REST API user-device assignments](#rest-api-user-device-assignments)
     - [REST API firmware](#rest-api-firmware)
     - [REST API errors](#rest-api-errors)
   - [Favicon](#favicon)
     - [Example OTA Firmware URL](#example-ota-firmware-url)
+  - [Testing](#testing)
+    - [MySQL](#mysql-1)
+    - [PostgreSQL](#postgresql-1)
+    - [Examples (PowerShell)](#examples-powershell)
   - [Code Quality and Static Analysis](#code-quality-and-static-analysis)
     - [🧠 Type Checking with `mypy`](#-type-checking-with-mypy)
     - [🧹 Code Linting with pylint](#-code-linting-with-pylint)
@@ -73,6 +92,25 @@ Supports **JWT-based authentication** and can run in two modes:
 
 - **Standalone mode** — Flask runs directly (with optional SSL)
 - **Reverse proxy mode** — Behind Apache (HTTP or HTTPS) with load balancing
+
+## Why another OTA server?
+
+There are many OTA solutions for IoT devices, but they often assume a
+cloud platform, vendor-specific infrastructure, or a particular deployment
+model.
+
+`ota_http_server` is intended for developers who want to run their own
+OTA infrastructure.
+
+Typical use cases:
+
+- ESP32/ESP8266 fleets
+- Industrial IoT
+- Private networks
+- Factory deployments
+- Development/test environments
+- Self-hosted IoT infrastructure
+- Multiple firmware projects and device types
 
 ---
 
