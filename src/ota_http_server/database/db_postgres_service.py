@@ -1076,6 +1076,7 @@ class DatabasePostgreSQLService:
             is_active=bool(row["is_active"]),
             created_at=self._as_datetime(row["created_at"]),
             updated_at=self._as_datetime(row["updated_at"]),
+            channel=row["channel"],
         )
 
     def device_add(self, device: Device) -> Device:
@@ -1096,9 +1097,10 @@ class DatabasePostgreSQLService:
                         is_active,
                         created_at,
                         updated_at,
+                        channel,
                         credential_hash
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     RETURNING id
                     """,
                     (
@@ -1112,6 +1114,7 @@ class DatabasePostgreSQLService:
                         bool(device.is_active),
                         now.isoformat(),
                         None,
+                        device.channel,
                         device.credential_hash,
                     ),
                 )
@@ -1299,7 +1302,8 @@ class DatabasePostgreSQLService:
                         last_seen,
                         is_active,
                         created_at,
-                        updated_at
+                        updated_at,
+                        channel
                     FROM devices
                     WHERE {column} = %s
                     """,
@@ -1505,7 +1509,8 @@ class DatabasePostgreSQLService:
                         last_seen,
                         is_active,
                         created_at,
-                        updated_at
+                        updated_at,
+                        channel
                     FROM devices
                     {where_clause}
                     ORDER BY project_id, id
@@ -1542,6 +1547,7 @@ class DatabasePostgreSQLService:
                         devices.model,
                         devices.serial_number,
                         devices.current_version,
+                        devices.channel,
                         devices.last_seen,
                         devices.is_active
                     FROM devices
@@ -1562,6 +1568,7 @@ class DatabasePostgreSQLService:
                         model=row["model"],
                         serial_number=row["serial_number"],
                         current_version=row["current_version"],
+                        channel=row["channel"],
                         last_seen=self._as_datetime(row["last_seen"]),
                         is_active=bool(row["is_active"]),
                     )
@@ -1579,6 +1586,7 @@ class DatabasePostgreSQLService:
         model: str | None = None,
         serial_number: str | None = None,
         current_version: str | None = None,
+        channel: str | None = None,
     ) -> Device:
         """
         Partially update a device. Only non-None arguments are written.
@@ -1601,6 +1609,8 @@ class DatabasePostgreSQLService:
             updates["serial_number"] = serial_number
         if current_version is not None:
             updates["current_version"] = current_version
+        if channel is not None:
+            updates["channel"] = channel
         if not updates:
             raise ValueError("At least one field must be provided to update a device")
 
@@ -1637,7 +1647,8 @@ class DatabasePostgreSQLService:
                         last_seen,
                         is_active,
                         created_at,
-                        updated_at
+                        updated_at,
+                        channel
                     FROM devices
                     WHERE id = %s
                     """,

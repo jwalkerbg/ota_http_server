@@ -56,7 +56,7 @@ def test_default_migration_paths_resolve_from_package_outside_repository(tmp_pat
     for backend in ("mysql", "sqlite"):
         migrations_dir = Path(cfg["database"][backend]["migrations_dir"])
         assert migrations_dir.is_dir()
-        assert len(list(migrations_dir.glob("[0-9]*.py"))) == 10
+        assert len(list(migrations_dir.glob("[0-9]*.py"))) == 11
 
 
 def test_mysql_migration_runner_rejects_empty_migration_directory(tmp_path):
@@ -102,6 +102,7 @@ def test_user_fields_migration_preserves_existing_users_and_rolls_back(tmp_path)
     runner.migrate_up()
     runner.migrate_down()
     runner.migrate_down()
+    runner.migrate_down()
     with sqlite3.connect(db_path) as conn:
         conn.execute(
             "INSERT INTO users (username, password_hash, email, role) VALUES (?, ?, ?, ?)",
@@ -110,6 +111,7 @@ def test_user_fields_migration_preserves_existing_users_and_rolls_back(tmp_path)
     runner.migrate_up()
     with sqlite3.connect(db_path) as conn:
         assert conn.execute("SELECT username, name, country FROM users").fetchone() == ("existing", "", "")
+    runner.migrate_down()
     runner.migrate_down()
     runner.migrate_down()
     with sqlite3.connect(db_path) as conn:
@@ -138,6 +140,7 @@ def test_device_checkin_migration_preserves_existing_devices(tmp_path):
     runner.migrate_up()
     with sqlite3.connect(db_path) as conn:
         assert conn.execute("SELECT uuid, credential_hash FROM devices").fetchone() == ("d", None)
+    runner.migrate_down()
     runner.migrate_down()
     with sqlite3.connect(db_path) as conn:
         assert conn.execute("SELECT uuid FROM devices").fetchone() == ("d",)

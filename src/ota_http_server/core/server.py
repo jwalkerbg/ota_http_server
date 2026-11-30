@@ -189,10 +189,11 @@ def create_app(cfg: Config) -> Flask:
                 fw for fw in dbservice.firmware_get_record()
                 if fw.project_id == project_id
                 and fw.target_id == device_rec.target_id
+                and fw.channel == device_rec.channel
                 and fw.is_active
             ]
             if not firmware_records:
-                abort(404, "No firmware metadata found for project and target")
+                abort(404, "No firmware metadata found for project, target and device channel")
             firmware_rec = max(firmware_records, key=lambda fw: version.parse(fw.version))
         else:
             firmware_rec = get_firmware_metadata(

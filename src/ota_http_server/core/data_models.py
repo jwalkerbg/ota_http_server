@@ -142,6 +142,7 @@ class Device:
     is_active: bool     # Disable OTA for this device
     created_at: Optional[datetime]
     updated_at: Optional[datetime]  # Audit information
+    channel: str = "stable"  # Firmware channel (stable, beta, dev)
     credential_hash: Optional[str] = field(default=None, repr=False)
 
     def __str__(self) -> str:
@@ -176,6 +177,7 @@ class Device:
             f"current_version:{self.current_version}, "
             f"last_seen:{last_seen}, "
             f"is_active:{self.is_active}, "
+            f"channel:{self.channel}, "
             f"created_at:{created_at}, "
             f"updated_at:{updated_at}"
             f")"
@@ -190,6 +192,7 @@ class DeviceListItem:
     model: str
     serial_number: str
     current_version: str
+    channel: str
     last_seen: Optional[datetime]
     is_active: bool
 

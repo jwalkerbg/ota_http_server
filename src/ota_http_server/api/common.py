@@ -270,6 +270,7 @@ def device_to_dict(device: Device) -> dict[str, Any]:
         "model": device.model,
         "serial_number": device.serial_number,
         "current_version": device.current_version,
+        "channel": device.channel,
         "last_seen": _iso(device.last_seen),
         "is_active": device.is_active,
         "created_at": _iso(device.created_at),
@@ -286,6 +287,7 @@ def device_list_item_to_dict(item: DeviceListItem) -> dict[str, Any]:
         "model": item.model,
         "serial_number": item.serial_number,
         "current_version": item.current_version,
+        "channel": item.channel,
         "last_seen": _iso(item.last_seen),
         "is_active": item.is_active,
     }

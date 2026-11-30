@@ -27,6 +27,7 @@ class DeviceService:
             "add": self._add_device,
             "issue-credential": self._issue_credential,
             "change-target": self._change_target,
+            "set-channel": self._set_channel,
             "enable": self._enable_device,
             "disable": self._disable_device,
             "delete": self._delete_device,
@@ -153,6 +154,32 @@ class DeviceService:
             return
         if uuid is not None:
             db_service.device_change_target_by_name(uuid, target_id)
+            return
+
+        raise ValueError("Device id or uuid must be provided")
+
+    def _set_channel(self) -> None:
+        id = self.cfg.config["parameters"].get("device_id")
+        uuid = self.cfg.config["parameters"].get("device_uuid")
+        channel = self.cfg.config["parameters"].get("device_channel")
+
+        if channel is None:
+            raise ValueError("Channel must be provided")
+
+        from ota_http_server.core.config import FIRMWARE_CHANNELS
+        if channel not in FIRMWARE_CHANNELS:
+            raise ValueError(f"Invalid channel '{channel}'. Must be one of: {', '.join(FIRMWARE_CHANNELS)}")
+
+        db_service: DatabaseService = self.cfg.config["db_service"]
+
+        if id is not None:
+            db_service.device_update_by_id(id, channel=channel)
+            return
+        if uuid is not None:
+            device = db_service.device_get_by_name(uuid)
+            if device is None or device.id is None:
+                raise ValueError("Device not found")
+            db_service.device_update_by_id(device.id, channel=channel)
             return
 
         raise ValueError("Device id or uuid must be provided")

@@ -1088,6 +1088,7 @@ class DatabaseSqliteService:
                     if row["created_at"] else None,
                 updated_at=datetime.fromisoformat(row["updated_at"])
                     if row["updated_at"] else None,
+                channel=row["channel"],
             )
 
     def device_add(self, device: Device) -> Device:
@@ -1112,9 +1113,10 @@ class DatabaseSqliteService:
                         is_active,
                         created_at,
                         updated_at,
+                        channel,
                         credential_hash
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         device.id,
@@ -1128,6 +1130,7 @@ class DatabaseSqliteService:
                         int(device.is_active),
                         now.isoformat(),
                         None,
+                        device.channel,
                         device.credential_hash
                     )
                 )
@@ -1339,7 +1342,8 @@ class DatabaseSqliteService:
                         last_seen,
                         is_active,
                         created_at,
-                        updated_at
+                        updated_at,
+                        channel
                     FROM devices
                     WHERE {column} = ?
                     """,
@@ -1543,7 +1547,8 @@ class DatabaseSqliteService:
                         last_seen,
                         is_active,
                         created_at,
-                        updated_at
+                        updated_at,
+                        channel
                     FROM devices
                     {where_clause}
                     ORDER BY project_id, id
@@ -1590,6 +1595,7 @@ class DatabaseSqliteService:
                         devices.model,
                         devices.serial_number,
                         devices.current_version,
+                        devices.channel,
                         devices.last_seen,
                         devices.is_active
                     FROM devices
@@ -1614,6 +1620,7 @@ class DatabaseSqliteService:
                         model=row["model"],
                         serial_number=row["serial_number"],
                         current_version=row["current_version"],
+                        channel=row["channel"],
                         last_seen=datetime.fromisoformat(row["last_seen"])
                             if row["last_seen"] else None,
                         is_active=bool(row["is_active"]),
@@ -1635,6 +1642,7 @@ class DatabaseSqliteService:
         model: str | None = None,
         serial_number: str | None = None,
         current_version: str | None = None,
+        channel: str | None = None,
     ) -> Device:
         """
         Partially update a device. Only non-None arguments are written.
@@ -1658,6 +1666,8 @@ class DatabaseSqliteService:
             updates["serial_number"] = serial_number
         if current_version is not None:
             updates["current_version"] = current_version
+        if channel is not None:
+            updates["channel"] = channel
         if not updates:
             raise ValueError("At least one field must be provided to update a device")
 
@@ -1693,7 +1703,8 @@ class DatabaseSqliteService:
                         last_seen,
                         is_active,
                         created_at,
-                        updated_at
+                        updated_at,
+                        channel
                     FROM devices
                     WHERE id = ?
                     """,

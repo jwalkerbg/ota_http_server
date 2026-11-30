@@ -206,6 +206,7 @@ class DatabaseInterface(Protocol):
         model: str | None = None,
         serial_number: str | None = None,
         current_version: str | None = None,
+        channel: str | None = None,
     ) -> Device:
         ...
 

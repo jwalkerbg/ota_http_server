@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from flask import Blueprint, jsonify, request
 
+from ota_http_server.core.config import FIRMWARE_CHANNELS
 from ota_http_server.core.data_models import Device
 from ota_http_server.device.credentials import new_credential
 from ota_http_server.target.target_service import DEFAULT_TARGET_NAME
@@ -100,7 +101,7 @@ def create_device():
     data = json_body()
     reject_unknown_fields(
         data,
-        {"uuid", "project_id", "target_id", "model", "serial_number", "current_version"},
+        {"uuid", "project_id", "target_id", "model", "serial_number", "current_version", "channel"},
     )
 
     uuid = required_str(data, "uuid")
@@ -108,6 +109,12 @@ def create_device():
     model = optional_str(data, "model") or "Unknown"
     serial_number = optional_str(data, "serial_number")
     current_version = optional_str(data, "current_version") or "0.0.0"
+    channel = optional_str(data, "channel") or "stable"
+
+    if channel not in FIRMWARE_CHANNELS:
+        return error_response(
+            400, f"Field 'channel' must be one of: {', '.join(FIRMWARE_CHANNELS)}"
+        )
 
     try:
         target_id = _resolve_target_id(optional_int(data, "target_id"))
@@ -127,6 +134,7 @@ def create_device():
         is_active=True,
         created_at=None,
         updated_at=None,
+        channel=channel,
         credential_hash=verifier,
     )
 
@@ -178,8 +186,14 @@ def update_device(device_id: int):
     data = json_body()
     reject_unknown_fields(
         data,
-        {"project_id", "target_id", "model", "serial_number", "current_version"},
+        {"project_id", "target_id", "model", "serial_number", "current_version", "channel"},
     )
+
+    channel = optional_str(data, "channel")
+    if channel is not None and channel not in FIRMWARE_CHANNELS:
+        return error_response(
+            400, f"Field 'channel' must be one of: {', '.join(FIRMWARE_CHANNELS)}"
+        )
 
     try:
         updated = get_db().device_update_by_id(
@@ -189,6 +203,7 @@ def update_device(device_id: int):
             model=optional_str(data, "model"),
             serial_number=optional_str(data, "serial_number"),
             current_version=optional_str(data, "current_version"),
+            channel=channel,
         )
     except ValueError as exc:
         return error_response(400, str(exc))

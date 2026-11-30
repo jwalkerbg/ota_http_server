@@ -262,6 +262,7 @@ class DatabaseService:
         model: str | None = None,
         serial_number: str | None = None,
         current_version: str | None = None,
+        channel: str | None = None,
     ) -> Device:
         return self._database.device_update_by_id(
             device_id,
@@ -270,6 +271,7 @@ class DatabaseService:
             model=model,
             serial_number=serial_number,
             current_version=current_version,
+            channel=channel,
         )
 
     def user_device_add(self, user_device: UserDevice) -> UserDevice:
