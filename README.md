@@ -244,6 +244,7 @@ The `devices` table tracks hardware instances that are allowed to receive OTA up
 | `model` | TEXT | Device model name |
 | `serial_number` | TEXT | Optional manufacturer serial number |
 | `current_version` | TEXT | Last known firmware version |
+| `channel` | TEXT | Firmware update channel: `stable`, `beta`, or `dev`; defaults to `stable` |
 | `last_seen` | TEXT | Last time the device contacted the server |
 | `is_active` | INTEGER | `1` = active, `0` = disabled |
 | `created_at` | TEXT | Created timestamp |
@@ -269,7 +270,7 @@ The `firmware` table stores binary metadata for each project version. Each row r
 | `created_at` | TEXT | Created timestamp |
 | `updated_at` | TEXT | Last modification timestamp |
 
-The table contains a unique constraint on `(project_id, version, channel)` so a project cannot register the same version twice on the same channel.
+The unique constraint on `(project_id, version, target_id)` applies across channels.
 
 ## Database Migrations
 
@@ -445,6 +446,8 @@ ota_http_server device delete --id 1   # or --uuid <uuid> (not both)
 ```
 
 Devices are associated with a project and target and maintain their current firmware version and last-seen status.
+Devices created by the CLI use the `stable` channel. The CLI does not currently
+expose a device channel setting; use the REST API to read or change it.
 `device add` prints a unique check-in credential once. Store it securely on the
 device. `device issue-credential` issues a new credential for an existing
 device and immediately invalidates its previous credential; it also prints the
@@ -813,7 +816,13 @@ Fields in the request body:
 - `project` — Target project name, must match the OTA project
 - `expires_seconds` — Optional, token lifetime in seconds; the server caps it by `jwt_max_expiry`
 - `current_vs` — Optional current device firmware version included in the token payload
-- `download_vs` — Required; this is the firmware version the token authorizes the device to download
+- `download_vs` — Required; the firmware version the token authorizes, or `latest` to select the newest applicable release
+
+When `download_vs` is `latest`, `/firmware` selects the highest version of
+active firmware matching the device's project, target, and current channel.
+If there is no match, it returns `404`; it does not fall back to another
+channel. An explicit version is looked up by project, target, and version,
+without filtering by the device's channel.
 
 The server currently enforces a minimum validation set:
 
@@ -1090,9 +1099,9 @@ The limits can also be set in the `[parameters]` section of `config.toml`. Empty
 | `GET` | `/api/v1/devices?target_id=<id>` | Filter devices by target ID. Cannot be combined with `target_name`. |
 | `GET` | `/api/v1/devices?target_name=<name>` | Filter devices by target name. Cannot be combined with `target_id`. |
 | `GET` | `/api/v1/devices?current_version=<version>` | Filter devices by exact current-version string. |
-| `POST` | `/api/v1/devices` | Create a device. Required JSON fields: `uuid`, `project_id`. Optional fields: `target_id`, `model`, `serial_number`, `current_version`. |
+| `POST` | `/api/v1/devices` | Create a device. Required JSON fields: `uuid`, `project_id`. Optional fields: `target_id`, `model`, `serial_number`, `current_version`, `channel`. |
 | `GET` | `/api/v1/devices/<id>` | Get a device. |
-| `PATCH` | `/api/v1/devices/<id>` | Update one or more of `project_id`, `target_id`, `model`, `serial_number`, and `current_version`. |
+| `PATCH` | `/api/v1/devices/<id>` | Update one or more of `project_id`, `target_id`, `model`, `serial_number`, `current_version`, and `channel`. |
 | `DELETE` | `/api/v1/devices/<id>` | Permanently delete a device and its user assignments. |
 | `POST` | `/api/v1/devices/<id>/activate` | Activate a device. |
 | `POST` | `/api/v1/devices/<id>/deactivate` | Deactivate a device. |
@@ -1100,6 +1109,20 @@ The limits can also be set in the `[parameters]` section of `config.toml`. Empty
 | `GET` | `/api/v1/devices/<id>/check-ins` | List the device's recorded check-ins, newest first. |
 
 If `target_id` is omitted when creating a device, the default `Not defined` target is assigned.
+
+Device channels are `stable`, `beta`, and `dev`. Migration 011 assigns `stable`
+to existing devices, and new devices default to `stable` when `channel` is
+omitted. Device GET and list responses include the channel. To change it:
+
+```bash
+curl -X PATCH http://localhost:8070/api/v1/devices/1 \
+  -H "Authorization: Bearer <access_token>" \
+  -H "Content-Type: application/json" \
+  -d '{"channel":"beta"}'
+```
+
+Changing the channel affects subsequent `latest` downloads; it does not change
+the firmware already running on the device.
 
 Device creation returns the device record and a `credential` field. The secret
 is returned only in the creation or issuance response; subsequent reads and
