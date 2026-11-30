@@ -117,33 +117,40 @@ Typical use cases:
 ## 🗺 Architecture
 
 ```
-          +------------------------+
-          |      OTA Client        |
-          | (ESP32, etc.)          |
-          +-----------+------------+
-                      |
-                      v
-          +------------------------+
-          |   Apache HTTP Server    |
-          |  - SSL Termination      |
-          |  - Reverse Proxy        |
-          |  - Load Balancer        |
-          +-----------+------------+
-                      |
-      +---------------+---------------+
-      |               |               |
-      v               v               v
-+-------------+ +-------------+ +-------------+
-|  Flask App  | |  Flask App  | |  Flask App  |
-|    (8071)   | |    (8072)   | |    (8073)   |
-+-------------+ +-------------+ +-------------+
-                      |
-                      v
- +-------------------------------------------+
- | Firmware Files (www/<project>/<bin file>) |
- |   URL path /firmware                      |
- +-------------------------------------------+
+               +--------------------------+
+               | OTA Client (ESP32, etc.) |
+               +------------+-------------+
+                            |
+                            v
+               +--------------------------+
+               | Apache HTTP Server       |
+               | TLS, proxy, load balancer|
+               +------------+-------------+
+                            |
+           +----------------+----------------+
+           |                |                |
+           v                v                v
+    +-------------+  +-------------+  +-------------+
+    | Flask App   |  | Flask App   |  | Flask App   |
+    |   (8071)    |  |   (8072)    |  |   (8073)    |
+    +-------------+  +-------------+  +-------------+
+           |                |                |
+           +----------------+----------------+
+                            |
+           +----------------+----------------+
+           |                                 |
+           v                                 v
+ +---------------------------+   +---------------------------+
+ | Database (choose one)     |   | Firmware files            |
+ | SQLite, MySQL, PostgreSQL |   | www/firmware/<project>/   |
+ | Users, devices, metadata  |   | <binary>                  |
+ +---------------------------+   +---------------------------+
 ```
+
+The diagram shows reverse proxy mode; in standalone mode the client connects
+directly to a Flask app. The database stores records and firmware metadata,
+while firmware binaries are stored as files. Multiple app instances need
+access to the same database and firmware files for consistent results.
 
 ---
 
@@ -189,7 +196,7 @@ ota_http_server --help
 
 ## Database
 
-The application keeps firmware and metadata in a relational database. By default it uses SQLite (`ota_db.sqlite`), but the project also supports MySQL and PostgreSQL backends through the `database` configuration section. The database model is centered around four main entities: users, projects, devices, and firmware records.
+The application keeps firmware metadata and other records in a relational database; firmware binaries are stored as files. By default it uses SQLite (`ota_db.sqlite`), but the project also supports MySQL and PostgreSQL backends through the `database` configuration section. The database model is centered around four main entities: users, projects, devices, and firmware records.
 
 ### Users
 
