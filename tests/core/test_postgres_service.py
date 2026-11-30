@@ -144,6 +144,16 @@ def test_migrate_is_idempotent_and_rolls_back(db):
     assert db.target_get_by_name("Not defined") is not None
 
 
+def test_device_channel_migration_preserves_existing_devices(db):
+    device = _device(db, _project(db, _user(db)))
+    db.rollback()
+    db.migrate()
+
+    migrated = db.device_get_by_id(device.id)
+    assert migrated.uuid == device.uuid
+    assert migrated.channel == "stable"
+
+
 def test_user_lifecycle(db):
     user = _user(db)
     assert user.id and user.created_at is not None

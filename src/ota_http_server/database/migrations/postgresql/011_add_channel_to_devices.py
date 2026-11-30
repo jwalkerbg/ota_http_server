@@ -1,5 +1,3 @@
-import psycopg2
-
 from ota_http_server.database.migrations.migration import Migration
 
 
