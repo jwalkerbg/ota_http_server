@@ -85,6 +85,22 @@ def test_upload_firmware_missing_version(client, project):
     assert response.status_code == 400
 
 
+@pytest.mark.parametrize("version", ["1.2.3rc1", "1.2.3+build.1"])
+def test_upload_firmware_accepts_packaging_versions(client, project, version):
+    response = _upload(client, project.id, version=version)
+    assert response.status_code == 201
+    assert response.get_json()["version"] == version
+
+
+@pytest.mark.parametrize("version", ["release-build", "latest", "1.2.3-foo"])
+def test_upload_firmware_rejects_invalid_version(client, project, db, app, version):
+    response = _upload(client, project.id, version=version)
+    assert response.status_code == 400
+    assert "Invalid firmware version" in response.get_json()["error"]["message"]
+    assert db.firmware_get_record() == []
+    assert not (app.extensions["app_paths"].project_dir(project.name) / "fw.bin").exists()
+
+
 def test_upload_firmware_unknown_project(client):
     response = _upload(client, 999)
 
@@ -161,6 +177,12 @@ def test_patch_firmware_invalid_channel(client, firmware):
     response = client.patch(f"/api/v1/firmware/{firmware.id}", json={"channel": "nightly"})
 
     assert response.status_code == 400
+
+
+def test_patch_firmware_rejects_invalid_version(client, firmware, db):
+    response = client.patch(f"/api/v1/firmware/{firmware.id}", json={"version": "release-build"})
+    assert response.status_code == 400
+    assert db.firmware_get_by_id(firmware.id).version == firmware.version
 
 
 def test_patch_firmware_not_found(client):

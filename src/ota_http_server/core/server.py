@@ -180,6 +180,16 @@ def create_app(cfg: Config) -> Flask:
             target_id=device.target_id,
         )
 
+    def parse_firmware_version(firmware: Firmware) -> version.Version:
+        try:
+            return version.parse(firmware.version)
+        except version.InvalidVersion:
+            logger.error(
+                "Invalid firmware version %r for firmware id=%s, project_id=%s, target_id=%s, channel=%s",
+                firmware.version, firmware.id, firmware.project_id, firmware.target_id, firmware.channel,
+            )
+            abort(500, "Invalid firmware version in matching metadata")
+
     @app.route(f'/{url_firmware}')
     @app.route(f'/{url_firmware}/')
     def firmware() -> Response:
@@ -194,7 +204,7 @@ def create_app(cfg: Config) -> Flask:
             ]
             if not firmware_records:
                 abort(404, "No firmware metadata found for project, target and device channel")
-            firmware_rec = max(firmware_records, key=lambda fw: version.parse(fw.version))
+            firmware_rec = max(firmware_records, key=parse_firmware_version)
         else:
             firmware_rec = get_firmware_metadata(
                 project_id=project_id,

@@ -10,6 +10,7 @@ from flask import Blueprint, jsonify, request, send_file
 from ota_http_server.core.config import FIRMWARE_CHANNELS
 from ota_http_server.core.data_models import Firmware
 from ota_http_server.firmware.filename_validation import validate_firmware_filename
+from ota_http_server.firmware.version_validation import validate_firmware_version
 from ota_http_server.target.target_service import DEFAULT_TARGET_NAME
 
 from .authorization import (
@@ -137,6 +138,10 @@ def upload_firmware():
     version = form.get("version")
     if not version or not version.strip():
         return error_response(400, "Form field 'version' is required")
+    try:
+        validate_firmware_version(version)
+    except ValueError as exc:
+        return error_response(400, str(exc))
 
     raw_project_id = form.get("project_id")
     try:
@@ -258,9 +263,12 @@ def update_firmware(firmware_id: int):
         )
 
     try:
+        firmware_version = optional_str(data, "version")
+        if firmware_version is not None:
+            validate_firmware_version(firmware_version)
         updated = db.firmware_update_by_id(
             firmware_id,
-            version=optional_str(data, "version"),
+            version=firmware_version,
             release_notes=optional_str(data, "release_notes"),
             channel=channel,
             target_id=optional_int(data, "target_id"),

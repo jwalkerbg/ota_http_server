@@ -484,6 +484,9 @@ ota_http_server firmware delete --pid 1 --version 1.2.0
 ```
 
 Firmware records include release metadata, target assignment, binary checksum information, and active/inactive status for OTA distribution.
+New firmware versions must be valid PEP 440 versions understood by
+`packaging.version`, such as `1.2.3`, `1.2.3rc1`, or `1.2.3+build.1`.
+The original version string is stored without normalization.
 
 ### Administrative activity logging
 
@@ -825,6 +828,10 @@ active firmware matching the device's project, target, and current channel.
 If there is no match, it returns `404`; it does not fall back to another
 channel. An explicit version is looked up by project, target, and version,
 without filtering by the device's channel.
+If a matching active firmware record has an incompatible version from before
+version validation was introduced, the server logs the record details and
+returns `500` without serving firmware. Correct the version or deactivate the
+record before retrying.
 
 The server currently enforces a minimum validation set:
 
@@ -1210,6 +1217,8 @@ curl -X POST http://localhost:8070/api/v1/userdevices \
 | `GET` | `/api/v1/firmware/<id>/download` | Download the firmware image as an attachment. |
 
 Supported firmware channels are `stable`, `beta`, and `dev`. If `target_id` or `channel` is omitted during upload, the defaults are `Not defined` and `stable` respectively. Firmware filenames must pass the server's filename validation.
+Versions supplied when uploading firmware or updating its metadata must be valid
+PEP 440 versions understood by `packaging.version`; invalid versions return `400`.
 
 Example upload:
 

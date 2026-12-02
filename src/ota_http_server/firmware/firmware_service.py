@@ -12,6 +12,7 @@ from ota_http_server.database.db_postgres_service import FirmwareNotFoundError a
 from ota_http_server.database.db_sqlite_service import FirmwareNotFoundError as SqliteFirmwareNotFoundError
 from ota_http_server.core.formatters import FirmwareFormatter, FirmwareListItemFormatter
 from ota_http_server.firmware.filename_validation import validate_firmware_filename
+from ota_http_server.firmware.version_validation import validate_firmware_version
 from ota_http_server.logger import get_app_logger
 from ota_http_server.logger.admin_activity_logger import normalize_admin_activity_action
 from ota_http_server.target.target_service import DEFAULT_TARGET_NAME
@@ -84,6 +85,7 @@ class FirmwareService:
         source_file = self.cfg.config["parameters"]["firmware_file"]
         release_notes = self.cfg.config["parameters"]["firmware_release_notes"]
         release_channel = self.cfg.config["parameters"]["firmware_release_channel"]
+        validate_firmware_version(version)
         target_id = self._resolve_target_id()
 
         validate_firmware_filename(source_file)

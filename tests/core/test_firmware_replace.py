@@ -33,7 +33,8 @@ def _device_token(download_vs: str = "1.2.3") -> str:
     )
 
 
-def test_add_firmware_accepts_plain_filename(tmp_path, monkeypatch):
+@pytest.mark.parametrize("version", ["1.2.3", "1.2.3rc1", "1.2.3+build.1"])
+def test_add_firmware_accepts_plain_filename(tmp_path, monkeypatch, version):
     monkeypatch.chdir(tmp_path)
     project_dir = tmp_path / "proj"
     project_dir.mkdir()
@@ -44,7 +45,7 @@ def test_add_firmware_accepts_plain_filename(tmp_path, monkeypatch):
     cfg.config = {
         "parameters": {
             "firmware_pid": 12,
-            "firmware_version": "1.2.3",
+            "firmware_version": version,
             "firmware_file": source_file.name,
             "firmware_release_notes": "notes",
             "firmware_release_channel": "stable",
@@ -75,6 +76,26 @@ def test_add_firmware_accepts_plain_filename(tmp_path, monkeypatch):
     cfg.config["db_service"].firmware_add.assert_called_once()
     stored_firmware = cfg.config["db_service"].firmware_add.call_args.args[0]
     assert stored_firmware.filename == "fresh.bin"
+    assert stored_firmware.version == version
+
+
+def test_add_firmware_rejects_invalid_version_before_writing():
+    db = MagicMock()
+    cfg = SimpleNamespace(config={
+        "parameters": {
+            "firmware_pid": 12,
+            "firmware_version": "release-build",
+            "firmware_file": "firmware.bin",
+            "firmware_release_notes": "",
+            "firmware_release_channel": "stable",
+        },
+        "db_service": db,
+    })
+
+    with pytest.raises(ValueError, match="Invalid firmware version"):
+        FirmwareService(cfg)._add_firmware()
+    db.firmware_add.assert_not_called()
+    db.target_get_by_name.assert_not_called()
 
 
 def test_add_firmware_rejects_path_traversal_filename(tmp_path, monkeypatch):
@@ -202,7 +223,8 @@ def test_firmware_route_rejects_unsafe_stored_filename(tmp_path, monkeypatch):
     assert response.status_code == 404
 
 
-def test_latest_firmware_route_uses_token_project_and_device_target(tmp_path, monkeypatch):
+@pytest.mark.parametrize("invalid_scope", [None, "matching", "channel", "target", "inactive"])
+def test_latest_firmware_route_uses_token_project_and_device_target(tmp_path, monkeypatch, invalid_scope):
     pytest.importorskip("flask")
 
     from ota_http_server.core import server as server_module
@@ -294,7 +316,16 @@ def test_latest_firmware_route_uses_token_project_and_device_target(tmp_path, mo
             updated_at=None,
         ),
     ]
+    if invalid_scope is not None:
+        db_service.firmware_get_record.return_value.append(Firmware(
+            id=5, project_id=12, target_id=2 if invalid_scope == "target" else 1,
+            version="release-build", filename="invalid.bin", file_size=1, checksum="invalid",
+            release_notes="", channel="beta" if invalid_scope == "channel" else "stable",
+            is_active=invalid_scope != "inactive", created_at=None, updated_at=None,
+        ))
     monkeypatch.setattr(server_module, "DatabaseService", lambda cfg: db_service)
+    error_log = MagicMock()
+    monkeypatch.setattr(server_module.logger, "error", error_log)
 
     cfg = SimpleNamespace()
     cfg.config = {
@@ -317,8 +348,15 @@ def test_latest_firmware_route_uses_token_project_and_device_target(tmp_path, mo
         f"/firmware?token={_device_token(download_vs='latest')}"
     )
 
-    assert response.status_code == 200
-    assert response.data == b"latest-firmware"
+    if invalid_scope == "matching":
+        assert response.status_code == 500
+        assert b"Invalid firmware version in matching metadata" in response.data
+        error_log.assert_called_once()
+        assert error_log.call_args.args[1:] == ("release-build", 5, 12, 1, "stable")
+    else:
+        assert response.status_code == 200
+        assert response.data == b"latest-firmware"
+        error_log.assert_not_called()
     db_service.device_get_by_name.assert_called_once_with("device-1")
 
 
