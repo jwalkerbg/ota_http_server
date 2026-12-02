@@ -1,10 +1,32 @@
+import sys
 import uuid
+from copy import deepcopy
 from types import SimpleNamespace
 
 import pytest
 
+from ota_http_server.core.config import Config, parse_args
 from ota_http_server.device.credentials import credential_hash
 from ota_http_server.device.device_service import DeviceService
+
+
+@pytest.mark.parametrize("selector", ["id", "uuid"])
+def test_cli_set_channel_persists_to_device(monkeypatch, db, device, selector):
+    value = str(device.id) if selector == "id" else device.uuid
+    monkeypatch.setattr(
+        sys, "argv",
+        ["ota_http_server", "device", "set-channel", f"--{selector}", value, "--channel", "beta"],
+    )
+    cfg = Config()
+    cfg.config = deepcopy(cfg.config)
+    cfg.merge_cli_options(parse_args())
+    cfg.config["db_service"] = db
+
+    DeviceService(cfg).command_handler()
+
+    assert db.device_get_by_id(device.id).channel == "beta"
+    assert db.device_get_list()[0].channel == "beta"
+    assert db.device_get_record()[0].channel == "beta"
 
 
 @pytest.fixture()

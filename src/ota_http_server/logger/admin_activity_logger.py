@@ -10,6 +10,7 @@ SUPPORTED_ADMIN_ACTIVITY_ACTIONS = {"add", "enable", "disable", "remove", "list"
 ADMIN_ACTIVITY_ACTION_ALIASES = {
     "delete": "remove",
     "change-target": "change",
+    "set-channel": "change",
     "issue-credential": "change",
 }
 

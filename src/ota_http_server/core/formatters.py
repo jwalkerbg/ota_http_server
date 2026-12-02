@@ -247,6 +247,7 @@ class DeviceFormatter:
     MODEL_WIDTH = 16
     SERIALN_WIDTH = 32
     CURRENT_VERSION_WIDTH = 32
+    CHANNEL_WIDTH =  10
     STATUS_WIDTH =  10
     DATE_WIDTH =  22
 
@@ -258,6 +259,7 @@ class DeviceFormatter:
         Column('Model', MODEL_WIDTH, "^"),
         Column('Serial #', SERIALN_WIDTH, "^"),
         Column('Current version', CURRENT_VERSION_WIDTH, "^"),
+        Column('Channel', CHANNEL_WIDTH, "^"),
         Column('Last seen', DATE_WIDTH, "^"),
         Column('Status', STATUS_WIDTH, "^"),
         Column('Created At', DATE_WIDTH, "^"),
@@ -298,6 +300,7 @@ class DeviceFormatter:
             model,
             serial_number,
             current_version,
+            device.channel,
             last_seen,
             status,
             created,
@@ -327,6 +330,7 @@ class DeviceListItemFormatter:
     MODEL_WIDTH = 16
     SERIALN_WIDTH = 32
     CURRENT_VERSION_WIDTH = 32
+    CHANNEL_WIDTH =  10
     DATE_WIDTH =  22
     STATUS_WIDTH =  10
 
@@ -338,6 +342,7 @@ class DeviceListItemFormatter:
         Column('Model', MODEL_WIDTH, "^"),
         Column('Serial #', SERIALN_WIDTH, "^"),
         Column('Current version', CURRENT_VERSION_WIDTH, "^"),
+        Column('Channel', CHANNEL_WIDTH, "^"),
         Column('Last seen', DATE_WIDTH, "^"),
         Column('Status', STATUS_WIDTH, "^")
     ]
@@ -364,6 +369,7 @@ class DeviceListItemFormatter:
             model,
             serial_number,
             current_version,
+            device.channel,
             last_seen,
             status
         ]

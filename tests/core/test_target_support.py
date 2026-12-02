@@ -1,9 +1,13 @@
 import sys
+from copy import deepcopy
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-from ota_http_server.core.config import parse_args
-from ota_http_server.core.data_models import Target
+import pytest
+
+from ota_http_server.core.config import Config, parse_args
+from ota_http_server.core.data_models import Device, DeviceListItem, Target
+from ota_http_server.core.formatters import DeviceFormatter, DeviceListItemFormatter
 from ota_http_server.device.device_service import DeviceService
 from ota_http_server.firmware.firmware_service import FirmwareService
 from ota_http_server.target.target_service import TargetService
@@ -61,6 +65,68 @@ def test_parse_args_device_issue_credential(monkeypatch):
     parsed = parse_args()
     assert parsed.device_command == "issue-credential"
     assert parsed.device_uuid == "existing"
+
+
+@pytest.mark.parametrize(
+    "selector,channel,device_id",
+    [(["--id", "42"], "beta", 42), (["--uuid", "existing"], "dev", 42)],
+)
+def test_set_device_channel_from_cli(monkeypatch, selector, channel, device_id):
+    monkeypatch.setattr(
+        sys, "argv", ["ota_http_server", "device", "set-channel", *selector, "--channel", channel]
+    )
+    cfg = Config()
+    cfg.config = deepcopy(cfg.config)
+    cfg.merge_cli_options(parse_args())
+    db = MagicMock()
+    db.device_get_by_name.return_value = SimpleNamespace(id=device_id)
+    activity_logger = MagicMock()
+    cfg.config["db_service"] = db
+    cfg.config["admin_activity_logger"] = activity_logger
+
+    DeviceService(cfg).command_handler()
+
+    db.device_update_by_id.assert_called_once_with(device_id, channel=channel)
+    if selector[0] == "--uuid":
+        db.device_get_by_name.assert_called_once_with("existing")
+    activity_logger.log_activity.assert_called_once()
+    assert activity_logger.log_activity.call_args.kwargs["action"] == "change"
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--channel", "beta"],
+        ["--id", "1", "--uuid", "existing", "--channel", "beta"],
+        ["--id", "1"],
+        ["--id", "1", "--channel", "nightly"],
+    ],
+)
+def test_set_device_channel_rejects_invalid_arguments(monkeypatch, args):
+    monkeypatch.setattr(sys, "argv", ["ota_http_server", "device", "set-channel", *args])
+    with pytest.raises(SystemExit):
+        parse_args()
+
+
+@pytest.mark.parametrize("full_record", [False, True])
+def test_device_list_displays_channel(full_record):
+    if full_record:
+        device = Device(
+            id=1, uuid="u", project_id=1, target_id=1, model="M", serial_number="S",
+            current_version="1.0", last_seen=None, is_active=True, created_at=None,
+            updated_at=None, channel="beta",
+        )
+        table = DeviceFormatter.format_list([device])
+    else:
+        device = DeviceListItem(
+            id=1, uuid="u", project_name="p", target_name="t", model="M",
+            serial_number="S", current_version="1.0", channel="beta",
+            last_seen=None, is_active=True,
+        )
+        table = DeviceListItemFormatter.format_list([device])
+
+    assert "Channel" in table
+    assert "beta" in table
 
 
 def test_parse_args_firmware_change_target_command(monkeypatch):

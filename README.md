@@ -440,14 +440,16 @@ ota_http_server device list --pid 1
 ota_http_server device get --uuid 11111111-2222-3333-4444-555555666666
 ota_http_server device issue-credential --uuid 11111111-2222-3333-4444-555555666666
 ota_http_server device change-target --uuid 11111111-2222-3333-4444-555555666666 --target-name ESP32
+ota_http_server device set-channel --uuid 11111111-2222-3333-4444-555555666666 --channel beta
 ota_http_server device enable --id 1
 ota_http_server device disable --uuid 11111111-2222-3333-4444-555555666666
 ota_http_server device delete --id 1   # or --uuid <uuid> (not both)
 ```
 
 Devices are associated with a project and target and maintain their current firmware version and last-seen status.
-Devices created by the CLI use the `stable` channel. The CLI does not currently
-expose a device channel setting; use the REST API to read or change it.
+Devices created by the CLI use the `stable` channel. Use `device set-channel`
+with `--id` or `--uuid` to change it to `stable`, `beta`, or `dev`. The channel
+is shown by `device get` and in both `device list` and `device list --record`.
 `device add` prints a unique check-in credential once. Store it securely on the
 device. `device issue-credential` issues a new credential for an existing
 device and immediately invalidates its previous credential; it also prints the
@@ -492,7 +494,7 @@ Logged actions are:
 - `enable`
 - `disable`
 - `remove` (mapped from firmware `delete`)
-- `change` (mapped from device/firmware `change-target`)
+- `change` (mapped from device/firmware `change-target` and device `set-channel`)
 - `list`
 - `get`
 

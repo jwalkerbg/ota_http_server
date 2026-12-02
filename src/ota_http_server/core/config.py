@@ -87,6 +87,7 @@ class ParametersConfig(TypedDict, total=False):
     device_model: str
     device_serial_number: str
     device_current_version: str
+    device_channel: str | None
     firmware_id: int
     firmware_pid: int
     firmware_version: str
@@ -221,6 +222,7 @@ class Config:
             'device_model': None,
             'device_serial_number': None,
             'device_current_version': None,
+            'device_channel': None,
             "firmware_id": None,
             'firmware_pid': None,
             'firmware_version': None,
@@ -470,6 +472,9 @@ class Config:
                         "type": "string"
                     },
                     "device_current_version": {
+                        "type": "string"
+                    },
+                    "device_channel": {
                         "type": "string"
                     },
                     "firmware_id": {
@@ -1048,6 +1053,10 @@ class Config:
                         self.config["parameters"]["target_id"] = config_cli.target_id
                     if getattr(config_cli, "target_name", None) is not None:
                         self.config["parameters"]["target_name"] = config_cli.target_name
+                if config_cli.device_command == "set-channel":
+                    self.config["parameters"]["device_id"] = config_cli.device_id
+                    self.config["parameters"]["device_uuid"] = config_cli.device_uuid
+                    self.config["parameters"]["device_channel"] = config_cli.device_channel
                 # enable
                 if config_cli.device_command == "enable":
                     if config_cli.device_id is not None:
@@ -1482,6 +1491,11 @@ For use behind a reverse proxy with SSL termination, you can disable certificate
     change_target_device_parser.add_argument("--uuid", dest="device_uuid", type=str, required=False, help="UUIDv4 of the device whose target will be changed")
     change_target_device_parser.add_argument("--target-id", dest="target_id", type=int, required=False, help="ID of the target to assign")
     change_target_device_parser.add_argument("--target-name", dest="target_name", type=str, required=False, help="Name of the target to assign. --target-id takes precedence.")
+    set_channel_device_parser = device_subparsers.add_parser(name="set-channel", help="Set device firmware channel")
+    set_channel_device_group = set_channel_device_parser.add_mutually_exclusive_group(required=True)
+    set_channel_device_group.add_argument("--id", dest="device_id", type=int, help="Device ID")
+    set_channel_device_group.add_argument("--uuid", dest="device_uuid", type=str, help="Device UUID")
+    set_channel_device_parser.add_argument("--channel", dest="device_channel", choices=FIRMWARE_CHANNELS, required=True, help="Firmware channel to assign")
     # device enable
     enable_device_parser = device_subparsers.add_parser(name="enable", help="Enable device")
     enable_device_parser.add_argument("--id", dest="device_id", type=int, required=False, help="ID of the device to be enabled")
