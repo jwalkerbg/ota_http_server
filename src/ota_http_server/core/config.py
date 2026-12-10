@@ -1057,6 +1057,9 @@ class Config:
                     self.config["parameters"]["device_id"] = config_cli.device_id
                     self.config["parameters"]["device_uuid"] = config_cli.device_uuid
                     self.config["parameters"]["device_channel"] = config_cli.device_channel
+                if config_cli.device_command == "rollout-status":
+                    self.config["parameters"]["device_pid"] = config_cli.device_pid
+                    self.config["parameters"]["project_name"] = config_cli.project_name
                 # enable
                 if config_cli.device_command == "enable":
                     if config_cli.device_id is not None:
@@ -1520,6 +1523,10 @@ For use behind a reverse proxy with SSL termination, you can disable certificate
     device_status_group.add_argument("--enabled", dest="device_status", action="store_const", const="enabled", help="List enabled devices only")
     device_status_group.add_argument("--disabled", dest="device_status", action="store_const", const="disabled", help="List disabled devices only")
     list_device_parser.add_argument("--pid", dest="device_pid", type=int, required=False, help="List devices for project ID only")
+    rollout_parser = device_subparsers.add_parser(name="rollout-status", help="Show firmware rollout status for a project")
+    rollout_group = rollout_parser.add_mutually_exclusive_group(required=True)
+    rollout_group.add_argument("--pid", dest="device_pid", type=int, help="Project ID")
+    rollout_group.add_argument("--name", dest="project_name", type=str, help="Project name")
 
     # user-device assignments
     userdev_parser = subparsers.add_parser(name="userdev", help="User-device permission operations")

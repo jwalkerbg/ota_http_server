@@ -12,6 +12,7 @@ ADMIN_ACTIVITY_ACTION_ALIASES = {
     "change-target": "change",
     "set-channel": "change",
     "issue-credential": "change",
+    "rollout-status": "list",
 }
 
 

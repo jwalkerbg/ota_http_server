@@ -1,5 +1,6 @@
 import sys
 from copy import deepcopy
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -65,6 +66,119 @@ def test_parse_args_device_issue_credential(monkeypatch):
     parsed = parse_args()
     assert parsed.device_command == "issue-credential"
     assert parsed.device_uuid == "existing"
+
+
+@pytest.mark.parametrize("selector", [["--pid", "12"], ["--name", "project"]])
+def test_rollout_status_project_selector(monkeypatch, selector):
+    monkeypatch.setattr(sys, "argv", ["ota_http_server", "device", "rollout-status", *selector])
+    cfg = Config()
+    cfg.config = deepcopy(cfg.config)
+    cfg.merge_cli_options(parse_args())
+    db = MagicMock()
+    db.project_get_by_id.return_value = SimpleNamespace(id=12, name="project")
+    db.project_get_by_name.return_value = SimpleNamespace(id=12, name="project")
+    db.device_get_record.return_value = []
+    db.firmware_get_record.return_value = []
+    db.target_get_list.return_value = []
+    cfg.config["db_service"] = db
+    cfg.config["admin_activity_logger"] = MagicMock()
+
+    DeviceService(cfg).command_handler()
+
+    if selector[0] == "--pid":
+        db.project_get_by_id.assert_called_once_with(12)
+    else:
+        db.project_get_by_name.assert_called_once_with("project")
+    db.device_get_record.assert_called_once_with(project_id=12)
+    db.firmware_get_record.assert_called_once_with(is_active=True, project_id=12)
+    audit = cfg.config["admin_activity_logger"].log_activity.call_args.kwargs
+    assert audit["action"] == "list"
+    assert audit["target"]["project_name"] == ("project" if selector[0] == "--name" else None)
+
+
+@pytest.mark.parametrize("selector", [[], ["--pid", "1", "--name", "project"]])
+def test_rollout_status_rejects_missing_or_multiple_selectors(monkeypatch, selector):
+    monkeypatch.setattr(sys, "argv", ["ota_http_server", "device", "rollout-status", *selector])
+    with pytest.raises(SystemExit):
+        parse_args()
+
+
+def test_rollout_status_missing_project(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["ota_http_server", "device", "rollout-status", "--pid", "42"])
+    cfg = Config()
+    cfg.config = deepcopy(cfg.config)
+    cfg.merge_cli_options(parse_args())
+    db = MagicMock()
+    db.project_get_by_id.return_value = None
+    cfg.config["db_service"] = db
+    cfg.config["admin_activity_logger"] = MagicMock()
+    with pytest.raises(ValueError, match="Project not found"):
+        DeviceService(cfg).command_handler()
+    db.device_get_record.assert_not_called()
+
+
+def test_rollout_status_reports_independent_conditions(monkeypatch, caplog):
+    from ota_http_server.device import device_service
+
+    now = datetime(2026, 1, 15, 12, 0, tzinfo=UTC)
+
+    class FixedDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now
+
+    monkeypatch.setattr(device_service, "datetime", FixedDatetime)
+    monkeypatch.setattr(sys, "argv", ["ota_http_server", "device", "rollout-status", "--name", "p"])
+    cfg = Config()
+    cfg.config = deepcopy(cfg.config)
+    cfg.merge_cli_options(parse_args())
+    db = MagicMock()
+    db.project_get_by_name.return_value = SimpleNamespace(id=1, name="p")
+    db.target_get_list.return_value = [SimpleNamespace(id=1, name="ESP"), SimpleNamespace(id=2, name="other")]
+    db.firmware_get_record.return_value = [
+        SimpleNamespace(id=1, target_id=1, channel="stable", version="01.00"),
+        SimpleNamespace(id=2, target_id=1, channel="stable", version="02.00"),
+        SimpleNamespace(id=3, target_id=1, channel="beta", version="4.0"),
+        SimpleNamespace(id=4, target_id=2, channel="stable", version="8.0"),
+    ]
+    devices = [
+        SimpleNamespace(id=i, uuid=uuid, target_id=target, channel=channel, is_active=active)
+        for i, uuid, target, channel, active in [
+            (1, "behind", 1, "stable", False), (2, "current", 1, "stable", True),
+            (3, "ahead", 1, "beta", True), (4, "invalid", 1, "stable", True),
+            (5, "never", 1, "stable", True), (6, "unmatched", 2, "beta", True),
+        ]
+    ]
+    db.device_get_record.return_value = devices
+
+    def event(version, received, result=None, health="healthy"):
+        return {"current_version": version, "received_at": received.isoformat(), "result": result, "health": health}
+
+    events = {
+        1: [event("1.0", now - timedelta(days=14, seconds=1), health="degraded"),
+            event("1.0", now - timedelta(days=15), "failed")],
+        2: [event("2.0", (now - timedelta(days=14)).replace(tzinfo=None))],
+        3: [event("5.0", now)],
+        4: [event("not-a-version", now)],
+        5: [],
+        6: [event("8.0", now)],
+    }
+    db.device_checkins.side_effect = lambda device_id: events[device_id]
+    cfg.config["db_service"] = db
+    cfg.config["admin_activity_logger"] = MagicMock()
+    with caplog.at_level("INFO"):
+        DeviceService(cfg).command_handler()
+
+    rows = {line.split("|")[0].strip(): [part.strip() for part in line.split("|")]
+            for line in caplog.text.splitlines() if "|" in line}
+    assert rows["behind"][3:] == ["1.0", "02.00", "behind", "2026-01-01 11:59:59", "yes", "degraded", "failed", "disabled"]
+    assert rows["current"][4:6] == ["02.00", "current"]
+    assert rows["current"][7] == "no"
+    assert rows["ahead"][4:6] == ["4.0", "ahead"]
+    assert rows["invalid"][5] == "unknown"
+    assert rows["never"][3:8] == ["-", "02.00", "unknown", "-", "unknown"]
+    assert rows["unmatched"][4:6] == ["-", "unknown"]
+    assert "Total: 6; current: 1; behind: 1; ahead: 1; unknown: 3; stale: 1; failed: 1" in caplog.text
 
 
 @pytest.mark.parametrize(

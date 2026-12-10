@@ -124,6 +124,33 @@ def test_history_is_available_to_authorized_user(authenticated_client, client, p
     assert events[0]["result"] == "failed"
 
 
+def test_rollout_status_uses_reported_state_and_active_firmware(
+    monkeypatch, caplog, client, db, project, provisioned, make_firmware
+):
+    make_firmware(project, version="2.0.0")
+    make_firmware(project, version="3.0.0", is_active=False)
+    credential = provisioned["credential"]
+    assert send(client, credential, report(
+        current_version="1.0.0", update={"target_version": "2.0.0", "result": "failed"}
+    )).status_code == 200
+    assert send(client, credential, report(current_version="1.0.0", health="degraded")).status_code == 200
+    db.device_update_by_id(provisioned["id"], current_version="9.0.0")
+    db.device_disable_by_id(provisioned["id"])
+    monkeypatch.setattr(sys, "argv", ["ota_http_server", "device", "rollout-status", "--pid", str(project.id)])
+    cfg = Config()
+    cfg.config = deepcopy(cfg.config)
+    cfg.merge_cli_options(parse_args())
+    cfg.config["db_service"] = db
+
+    with caplog.at_level("INFO"):
+        DeviceService(cfg).command_handler()
+
+    row = next(line for line in caplog.text.splitlines() if "checkin-device" in line)
+    cells = [part.strip() for part in row.split("|")]
+    assert cells[3:6] == ["1.0.0", "2.0.0", "behind"]
+    assert cells[8:] == ["degraded", "failed", "disabled"]
+
+
 def test_credential_issuance_requires_admin(client, make_user, provisioned):
     operator = make_user(username="checkin-operator", role="operator")
     token = client.application.extensions["user_auth_service"].create_access_token(operator)
