@@ -12,6 +12,26 @@ from ota_http_server.core.formatters import DeviceFormatter, DeviceListItemForma
 from ota_http_server.device.device_service import DeviceService
 from ota_http_server.firmware.firmware_service import FirmwareService
 from ota_http_server.target.target_service import TargetService
+from ota_http_server.database.db_sqlite_service import DatabaseSqliteService
+from ota_http_server.database.db_mysql_service import DatabaseMySQLService
+from ota_http_server.database.db_postgres_service import DatabasePostgreSQLService
+
+
+@pytest.mark.parametrize("service_type", [DatabaseSqliteService, DatabaseMySQLService, DatabasePostgreSQLService])
+@pytest.mark.parametrize("invalid", [
+    "not-a-uuid", "00000000-0000-1000-8000-000000000001",
+    "00000000-0000-4000-0000-000000000001",
+])
+def test_database_backends_reject_invalid_device_uuid_before_connecting(service_type, invalid):
+    service = service_type.__new__(service_type)
+    service._connect = MagicMock()
+    device = Device(
+        id=None, uuid=invalid, project_id=1, target_id=1, model="M", serial_number="S",
+        current_version="1.0", last_seen=None, is_active=True, created_at=None, updated_at=None,
+    )
+    with pytest.raises(ValueError, match="UUIDv4"):
+        service.device_add(device)
+    service._connect.assert_not_called()
 
 
 def test_parse_args_target_add_command(monkeypatch):

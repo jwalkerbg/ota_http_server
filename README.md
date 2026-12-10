@@ -435,20 +435,22 @@ Targets provide a shared classification for devices and firmware. A default `Not
 ### Device operations
 
 ```bash
-ota_http_server device add --uuid 11111111-2222-3333-4444-555555666666 --pid 1 --model ESP32 --sn ABC123 --version 1.2.0
+ota_http_server device add --uuid 11111111-2222-4333-8444-555555666666 --pid 1 --model ESP32 --sn ABC123 --version 1.2.0
 ota_http_server device list --pid 1
-ota_http_server device get --uuid 11111111-2222-3333-4444-555555666666
+ota_http_server device get --uuid 11111111-2222-4333-8444-555555666666
 ota_http_server device rollout-status --pid 1
 ota_http_server device rollout-status --name smart_home
-ota_http_server device issue-credential --uuid 11111111-2222-3333-4444-555555666666
-ota_http_server device change-target --uuid 11111111-2222-3333-4444-555555666666 --target-name ESP32
-ota_http_server device set-channel --uuid 11111111-2222-3333-4444-555555666666 --channel beta
+ota_http_server device issue-credential --uuid 11111111-2222-4333-8444-555555666666
+ota_http_server device change-target --uuid 11111111-2222-4333-8444-555555666666 --target-name ESP32
+ota_http_server device set-channel --uuid 11111111-2222-4333-8444-555555666666 --channel beta
 ota_http_server device enable --id 1
-ota_http_server device disable --uuid 11111111-2222-3333-4444-555555666666
+ota_http_server device disable --uuid 11111111-2222-4333-8444-555555666666
 ota_http_server device delete --id 1   # or --uuid <uuid> (not both)
 ```
 
 Devices are associated with a project and target and maintain their current firmware version and last-seen status.
+New device registrations require a valid UUIDv4. UUID text accepted by Python's
+`uuid.UUID` is stored as supplied; existing device identifiers are not changed.
 `device rollout-status` requires either a project ID (`--pid`) or project name
 (`--name`). It includes active and disabled devices and compares each reported
 version with the highest active firmware version matching its project, target
@@ -471,11 +473,11 @@ new secret once. CLI output containing a credential must be kept private.
 ### User-device permission operations
 
 ```bash
-ota_http_server userdev add --username alice --devuuid 11111111-2222-3333-4444-555555666666 --expires 2026-09-18T12:30:00+00:00
+ota_http_server userdev add --username alice --devuuid 11111111-2222-4333-8444-555555666666 --expires 2026-09-18T12:30:00+00:00
 ota_http_server userdev get --userid 1 --devid 2
-ota_http_server userdev isexp --username alice --devuuid 11111111-2222-3333-4444-555555666666
+ota_http_server userdev isexp --username alice --devuuid 11111111-2222-4333-8444-555555666666
 ota_http_server userdev setexp --userid 1 --devid 2
-ota_http_server userdev delete --username alice --devuuid 11111111-2222-3333-4444-555555666666
+ota_http_server userdev delete --username alice --devuuid 11111111-2222-4333-8444-555555666666
 ```
 
 The `--userid`/`--username` and `--devid`/`--devuuid` options are mutually exclusive. The
@@ -1211,7 +1213,7 @@ Example:
 ```bash
 curl -X POST http://localhost:8070/api/v1/userdevices \
   -H "Content-Type: application/json" \
-  -d '{"username":"alice","device_uuid":"11111111-2222-3333-4444-555555666666","expires_at":"2026-09-18T12:30:00+00:00"}'
+  -d '{"username":"alice","device_uuid":"11111111-2222-4333-8444-555555666666","expires_at":"2026-09-18T12:30:00+00:00"}'
 ```
 
 ### REST API firmware

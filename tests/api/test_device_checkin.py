@@ -32,7 +32,7 @@ def test_cli_set_channel_persists_to_device(monkeypatch, db, device, selector):
 @pytest.fixture()
 def provisioned(authenticated_client, project):
     response = authenticated_client.post(
-        "/api/v1/devices", json={"uuid": "checkin-device", "project_id": project.id}
+        "/api/v1/devices", json={"uuid": "00000000-0000-4000-8000-000000000002", "project_id": project.id}
     )
     assert response.status_code == 201
     return response.get_json()
@@ -145,7 +145,7 @@ def test_rollout_status_uses_reported_state_and_active_firmware(
     with caplog.at_level("INFO"):
         DeviceService(cfg).command_handler()
 
-    row = next(line for line in caplog.text.splitlines() if "checkin-device" in line)
+    row = next(line for line in caplog.text.splitlines() if provisioned["uuid"] in line)
     cells = [part.strip() for part in row.split("|")]
     assert cells[3:6] == ["1.0.0", "2.0.0", "behind"]
     assert cells[8:] == ["degraded", "failed", "disabled"]
@@ -188,7 +188,7 @@ def test_cli_created_device_can_check_in(capsys, client, db, project):
     cfg = SimpleNamespace(config={
         "device_command": "add",
         "parameters": {
-            "device_uuid": "cli-created", "device_pid": project.id,
+            "device_uuid": "00000000-0000-4000-8000-000000000003", "device_pid": project.id,
             "device_model": None, "device_serial_number": None,
             "device_current_version": None, "target_id": None, "target_name": None,
         },
@@ -197,4 +197,20 @@ def test_cli_created_device_can_check_in(capsys, client, db, project):
     DeviceService(cfg).command_handler()
     credential = capsys.readouterr().out.strip().split(": ", 1)[1]
     assert send(client, credential, report()).status_code == 200
-    assert db.device_get_by_name("cli-created").current_version == "2.1.0"
+    assert db.device_get_by_name("00000000-0000-4000-8000-000000000003").current_version == "2.1.0"
+
+
+def test_cli_rejects_invalid_device_uuid_without_issuing_credential(capsys, db, project):
+    cfg = SimpleNamespace(config={
+        "device_command": "add",
+        "parameters": {
+            "device_uuid": "invalid", "device_pid": project.id,
+            "device_model": None, "device_serial_number": None,
+            "device_current_version": None, "target_id": None, "target_name": None,
+        },
+        "db_service": db,
+    })
+    with pytest.raises(ValueError, match="UUIDv4"):
+        DeviceService(cfg).command_handler()
+    assert capsys.readouterr().out == ""
+    assert db.device_get_record(project_id=project.id) == []

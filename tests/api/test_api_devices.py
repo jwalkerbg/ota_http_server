@@ -21,7 +21,7 @@ def test_create_device(client, project, db):
     response = client.post(
         "/api/v1/devices",
         json={
-            "uuid": "device-uuid-1",
+            "uuid": "00000000-0000-4000-8000-000000000010",
             "project_id": project.id,
             "model": "ESP32S3",
             "serial_number": "SN-100",
@@ -30,7 +30,7 @@ def test_create_device(client, project, db):
 
     assert response.status_code == 201
     payload = response.get_json()
-    assert payload["uuid"] == "device-uuid-1"
+    assert payload["uuid"] == "00000000-0000-4000-8000-000000000010"
     assert payload["project_id"] == project.id
     assert payload["model"] == "ESP32S3"
     assert payload["current_version"] == "0.0.0"
@@ -49,10 +49,40 @@ def test_create_device_duplicate_uuid_conflict(client, device, project):
     assert response.status_code == 409
 
 
+@pytest.mark.parametrize("uuid", [
+    "not-a-uuid",
+    "00000000-0000-1000-8000-000000000001",
+    "00000000-0000-4000-0000-000000000001",
+    "00000000-0000-0000-0000-000000000000",
+])
+def test_create_device_rejects_invalid_uuid(client, project, db, uuid):
+    response = client.post("/api/v1/devices", json={"uuid": uuid, "project_id": project.id})
+
+    assert response.status_code == 400
+    assert "UUIDv4" in response.get_json()["error"]["message"]
+    assert db.device_get_record(project_id=project.id) == []
+
+
+def test_create_device_preserves_valid_noncanonical_uuid(client, project):
+    uuid = "000000000000400080000000000000AB"
+    response = client.post("/api/v1/devices", json={"uuid": uuid, "project_id": project.id})
+    assert response.status_code == 201
+    assert response.get_json()["uuid"] == uuid
+
+
+def test_existing_non_uuid_device_remains_accessible(client, db, device):
+    with db._database._connect() as conn:
+        conn.execute("UPDATE devices SET uuid = ? WHERE id = ?", ("legacy-device", device.id))
+        conn.commit()
+    response = client.get(f"/api/v1/devices/{device.id}")
+    assert response.status_code == 200
+    assert response.get_json()["uuid"] == "legacy-device"
+
+
 def test_create_device_unknown_project(client):
     response = client.post(
         "/api/v1/devices",
-        json={"uuid": "device-uuid-9", "project_id": 999},
+        json={"uuid": "00000000-0000-4000-8000-000000000009", "project_id": 999},
     )
 
     assert response.status_code == 400
@@ -61,7 +91,7 @@ def test_create_device_unknown_project(client):
 def test_create_device_unknown_target(client, project):
     response = client.post(
         "/api/v1/devices",
-        json={"uuid": "device-uuid-9", "project_id": project.id, "target_id": 999},
+        json={"uuid": "00000000-0000-4000-8000-000000000009", "project_id": project.id, "target_id": 999},
     )
 
     assert response.status_code == 400
@@ -109,8 +139,8 @@ def test_patch_device_not_found(client):
 
 
 def test_patch_device_serial_number_conflict(client, make_device, project):
-    make_device(uuid="uuid-a", project_id=project.id, serial_number="SN-TAKEN")
-    other = make_device(uuid="uuid-b", project_id=project.id, serial_number="SN-FREE")
+    make_device(uuid="00000000-0000-4000-8000-000000000011", project_id=project.id, serial_number="SN-TAKEN")
+    other = make_device(uuid="00000000-0000-4000-8000-000000000012", project_id=project.id, serial_number="SN-FREE")
 
     response = client.patch(
         f"/api/v1/devices/{other.id}",
@@ -158,18 +188,18 @@ def test_list_devices_filters(authenticated_client, make_user, make_project, mak
     owner = make_user(username="owner")
     first = make_project(name="first", created_by=owner.id)
     second = make_project(name="second", created_by=owner.id)
-    make_device(uuid="d1", project_id=first.id)
-    make_device(uuid="d2", project_id=first.id, is_active=False)
-    make_device(uuid="d3", project_id=second.id)
+    d1 = make_device(uuid="00000000-0000-4000-8000-000000000013", project_id=first.id)
+    d2 = make_device(uuid="00000000-0000-4000-8000-000000000014", project_id=first.id, is_active=False)
+    make_device(uuid="00000000-0000-4000-8000-000000000015", project_id=second.id)
 
     response = authenticated_client.get(f"/api/v1/devices?project_id={first.id}")
-    assert {d["uuid"] for d in response.get_json()["devices"]} == {"d1", "d2"}
+    assert {d["uuid"] for d in response.get_json()["devices"]} == {d1.uuid, d2.uuid}
 
     response = authenticated_client.get("/api/v1/devices?state=disabled")
-    assert {d["uuid"] for d in response.get_json()["devices"]} == {"d2"}
+    assert {d["uuid"] for d in response.get_json()["devices"]} == {d2.uuid}
 
     response = authenticated_client.get(f"/api/v1/devices?project_id={first.id}&state=enabled")
-    assert {d["uuid"] for d in response.get_json()["devices"]} == {"d1"}
+    assert {d["uuid"] for d in response.get_json()["devices"]} == {d1.uuid}
 
     response = authenticated_client.get("/api/v1/devices")
     assert len(response.get_json()["devices"]) == 3
@@ -194,24 +224,24 @@ def test_list_devices_filters_by_project_name_target_and_current_version(
     other_project = make_project(name="other-project", created_by=owner.id)
     target = db.target_add(Target(id=None, name="filtered-target"))
     matching = make_device(
-        uuid="matching",
+        uuid="00000000-0000-4000-8000-000000000016",
         project_id=project.id,
         target_id=target.id,
         current_version="2.0.0",
     )
     make_device(
-        uuid="wrong-target",
+        uuid="00000000-0000-4000-8000-000000000017",
         project_id=project.id,
         current_version="2.0.0",
     )
     make_device(
-        uuid="wrong-project",
+        uuid="00000000-0000-4000-8000-000000000018",
         project_id=other_project.id,
         target_id=target.id,
         current_version="2.0.0",
     )
     make_device(
-        uuid="wrong-version",
+        uuid="00000000-0000-4000-8000-000000000019",
         project_id=project.id,
         target_id=target.id,
         current_version="1.0.0",
@@ -233,8 +263,8 @@ def test_list_devices_filters_by_project_name_target_and_current_version(
 def test_list_devices_filters_by_target_id(authenticated_client, db, make_project, make_device, user):
     project = make_project(created_by=user.id)
     target = db.target_add(Target(id=None, name="target-by-id"))
-    matching = make_device(uuid="target-match", project_id=project.id, target_id=target.id)
-    make_device(uuid="other-target", project_id=project.id)
+    matching = make_device(uuid="00000000-0000-4000-8000-000000000020", project_id=project.id, target_id=target.id)
+    make_device(uuid="00000000-0000-4000-8000-000000000021", project_id=project.id)
 
     response = authenticated_client.get(
         "/api/v1/devices",

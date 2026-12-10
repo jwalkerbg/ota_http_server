@@ -133,7 +133,7 @@ def project(make_project, user):
 @pytest.fixture()
 def make_device(db):
     def _make(
-        uuid="uuid-1",
+        uuid="00000000-0000-4000-8000-000000000001",
         project_id=None,
         serial_number=None,
         is_active=True,

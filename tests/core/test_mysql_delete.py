@@ -86,7 +86,7 @@ def _project(db, user, name="smart_air"):
     ))
 
 
-def _device(db, project, uuid="uuid-1"):
+def _device(db, project, uuid="00000000-0000-4000-8000-000000000001"):
     target = db.target_get_by_name("Not defined")
     return db.device_add(Device(
         id=None, uuid=uuid, project_id=project.id, target_id=target.id, model="M",
@@ -187,10 +187,11 @@ def test_delete_project_with_firmware_is_rejected(db):
 
 def test_delete_device_by_id_and_uuid(db):
     project = _project(db, _user(db))
-    first, second = _device(db, project, "u1"), _device(db, project, "u2")
+    first = _device(db, project, "00000000-0000-4000-8000-000000000002")
+    second = _device(db, project, "00000000-0000-4000-8000-000000000003")
 
     db.device_delete_by_id(first.id)
-    db.device_delete_by_name("u2")
+    db.device_delete_by_name(second.uuid)
 
     assert db.device_get_by_id(first.id) is None
     assert db.device_get_by_id(second.id) is None

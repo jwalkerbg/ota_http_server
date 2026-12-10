@@ -30,6 +30,7 @@ from ota_http_server.database.mysql_sql_tracing import (
 )
 from ota_http_server.database.db_ssl import get_mysql_ssl_kwargs
 from ota_http_server.database.device_checkins import CheckIn, CheckInResult, list_checkins, record_checkin, set_credential
+from ota_http_server.device.uuid_validation import validate_device_uuid
 from ota_http_server.database.migration_mysql_runner import MigrationMySQLRunner
 from ota_http_server.logger import get_app_logger
 
@@ -1062,6 +1063,7 @@ class DatabaseMySQLService:
         )
 
     def device_add(self, device: Device) -> Device:
+        validate_device_uuid(device.uuid)
         now = datetime.now(UTC)
         try:
             with self._connect() as conn:

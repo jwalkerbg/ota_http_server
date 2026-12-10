@@ -88,7 +88,7 @@ def _project(db, user, name="smart_air"):
     ))
 
 
-def _device(db, project, uuid="uuid-1", serial=None):
+def _device(db, project, uuid="00000000-0000-4000-8000-000000000001", serial=None):
     target = db.target_get_by_name("Not defined")
     return db.device_add(Device(
         id=None, uuid=uuid, project_id=project.id, target_id=target.id, model="M",
@@ -250,30 +250,30 @@ def test_target_add_and_duplicates(db):
 def test_device_lifecycle(db):
     user = _user(db)
     project = _project(db, user)
-    device = _device(db, project, "u1", serial="S1")
+    device = _device(db, project, "00000000-0000-4000-8000-000000000002", serial="S1")
 
     with pytest.raises(m.DeviceAlreadyExistsError):
-        _device(db, project, "u1")
+        _device(db, project, device.uuid)
     with pytest.raises(m.DeviceAlreadyExistsError):
-        _device(db, project, "u2", serial="S1")
+        _device(db, project, "00000000-0000-4000-8000-000000000003", serial="S1")
 
-    db.device_disable_by_name("u1")
+    db.device_disable_by_name(device.uuid)
     assert not db.device_is_active(device.id)
     with pytest.raises(m.DeviceAlreadyDisabledError):
         db.device_disable_by_id(device.id)
     db.device_enable_by_id(device.id)
     with pytest.raises(m.DeviceAlreadyEnabledError):
-        db.device_enable_by_name("u1")
+        db.device_enable_by_name(device.uuid)
 
     target = db.target_add(Target(id=None, name="esp32"))
     db.device_change_target_by_id(device.id, target.id)
-    assert db.device_get_by_name("u1").target_id == target.id
+    assert db.device_get_by_name(device.uuid).target_id == target.id
     assert len(db.device_get_list(is_active=True)) == 1
     assert db.device_get_record(is_active=False) == []
 
     updated = db.device_update_by_id(device.id, model="M2")
     assert updated.model == "M2"
-    db.device_delete_by_name("u1")
+    db.device_delete_by_name(device.uuid)
     with pytest.raises(m.DeviceNotFoundError):
         db.device_delete_by_id(device.id)
 

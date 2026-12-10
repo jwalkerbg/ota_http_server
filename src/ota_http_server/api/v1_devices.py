@@ -7,6 +7,7 @@ from flask import Blueprint, jsonify, request
 from ota_http_server.core.config import FIRMWARE_CHANNELS
 from ota_http_server.core.data_models import Device
 from ota_http_server.device.credentials import new_credential
+from ota_http_server.device.uuid_validation import InvalidDeviceUUID
 from ota_http_server.target.target_service import DEFAULT_TARGET_NAME
 
 from .authorization import (
@@ -140,6 +141,8 @@ def create_device():
 
     try:
         created = get_db().device_add(device)
+    except InvalidDeviceUUID as exc:
+        return error_response(400, str(exc))
     except DEVICE_ALREADY_EXISTS as exc:
         return error_response(409, str(exc))
     except TARGET_NOT_FOUND as exc:

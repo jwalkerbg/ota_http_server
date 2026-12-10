@@ -10,6 +10,7 @@ from ota_http_server.core.countries import normalize_country
 from ota_http_server.core.user_fields import validate_user_name
 from ota_http_server.database.migration_sqlite3_runner import MigrationRunner
 from ota_http_server.database.device_checkins import CheckIn, CheckInResult, list_checkins, record_checkin, set_credential
+from ota_http_server.device.uuid_validation import validate_device_uuid
 from ota_http_server.core.data_models import ProjectListItem, User, Project, Target, Device, DeviceListItem, UserDevice, Firmware, FirmwareListItem, FirmwareDeleteInfo
 from ota_http_server.core.data_models import AppPaths
 from ota_http_server.logger import get_app_logger
@@ -1093,6 +1094,7 @@ class DatabaseSqliteService:
 
     def device_add(self, device: Device) -> Device:
 
+        validate_device_uuid(device.uuid)
         now = datetime.now(UTC)
 
         try:
