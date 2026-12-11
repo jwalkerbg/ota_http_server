@@ -1,6 +1,7 @@
 import sys
 import uuid
 from copy import deepcopy
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -134,6 +135,16 @@ def test_rollout_status_uses_reported_state_and_active_firmware(
         current_version="1.0.0", update={"target_version": "2.0.0", "result": "failed"}
     )).status_code == 200
     assert send(client, credential, report(current_version="1.0.0", health="degraded")).status_code == 200
+    with db._database._connect() as conn:
+        events = conn.execute(
+            "SELECT event_id, received_at FROM device_checkins WHERE device_id = ?", (provisioned["id"],)
+        ).fetchall()
+        for event_id, received_at in events:
+            conn.execute(
+                "UPDATE device_checkins SET received_at = ? WHERE device_id = ? AND event_id = ?",
+                ((datetime.fromisoformat(received_at) - timedelta(days=15)).isoformat(), provisioned["id"], event_id),
+            )
+        conn.commit()
     db.device_update_by_id(provisioned["id"], current_version="9.0.0")
     db.device_disable_by_id(provisioned["id"])
     monkeypatch.setattr(sys, "argv", ["ota_http_server", "device", "rollout-status", "--pid", str(project.id)])
@@ -148,7 +159,28 @@ def test_rollout_status_uses_reported_state_and_active_firmware(
     row = next(line for line in caplog.text.splitlines() if provisioned["uuid"] in line)
     cells = [part.strip() for part in row.split("|")]
     assert cells[3:6] == ["1.0.0", "2.0.0", "behind"]
+    assert cells[7] == "yes"
     assert cells[8:] == ["degraded", "failed", "disabled"]
+
+    by_id = client.get("/api/v1/devices/rollout-status", query_string={"project_id": project.id})
+    by_name = client.get("/api/v1/devices/rollout-status", query_string={"project_name": project.name})
+    assert by_id.status_code == by_name.status_code == 200
+    data = by_id.get_json()
+    assert data == by_name.get_json()
+    assert data["project"] == {"id": project.id, "name": project.name}
+    assert data["summary"] == {
+        "total": 1, "current": 0, "behind": 1, "ahead": 0,
+        "unknown": 0, "stale": 1, "failed": 1,
+    }
+    row = data["devices"][0]
+    assert row == {
+        "id": provisioned["id"], "uuid": provisioned["uuid"],
+        "target_id": provisioned["target_id"], "target": "Not defined",
+        "channel": "stable", "current_version": "1.0.0", "desired_version": "2.0.0",
+        "version_status": "behind", "last_seen": row["last_seen"], "stale": True,
+        "health": "degraded", "update_result": "failed", "is_active": False,
+    }
+    assert datetime.fromisoformat(row["last_seen"]).utcoffset().total_seconds() == 0
 
 
 def test_credential_issuance_requires_admin(client, make_user, provisioned):

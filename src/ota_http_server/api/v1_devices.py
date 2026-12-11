@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
+
 from flask import Blueprint, jsonify, request
 
 from ota_http_server.core.config import FIRMWARE_CHANNELS
 from ota_http_server.core.data_models import Device
 from ota_http_server.device.credentials import new_credential
+from ota_http_server.device.rollout_status import get_rollout_status
 from ota_http_server.device.uuid_validation import InvalidDeviceUUID
 from ota_http_server.target.target_service import DEFAULT_TARGET_NAME
 
@@ -93,6 +96,37 @@ def list_devices():
         current_version=request.args.get("current_version"),
     )
     return jsonify({"devices": [device_list_item_to_dict(d) for d in devices]}), 200
+
+
+@api_v1_devices.route("/rollout-status", methods=["GET"])
+@require_permission(DEVICES_READ)
+def device_rollout_status():
+    project_id = parse_int_query_param("project_id")
+    project_name = request.args.get("project_name")
+    if (project_id is None) == (project_name is None):
+        return error_response(400, "Provide exactly one of 'project_id' or 'project_name'")
+    if project_name is not None and not project_name.strip():
+        return error_response(400, "'project_name' must not be empty")
+
+    db = get_db()
+    if project_id is not None:
+        project = db.project_get_by_id(project_id)
+    else:
+        assert project_name is not None
+        project = db.project_get_by_name(project_name)
+    if project is None:
+        return error_response(404, "Project not found")
+
+    report = get_rollout_status(db, project)
+    devices = [
+        {**asdict(device), "last_seen": device.last_seen.isoformat() if device.last_seen else None}
+        for device in report.devices
+    ]
+    return jsonify({
+        "project": {"id": report.project_id, "name": report.project_name},
+        "devices": devices,
+        "summary": asdict(report.summary),
+    }), 200
 
 
 @api_v1_devices.route("", methods=["POST"])

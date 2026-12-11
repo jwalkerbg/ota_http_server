@@ -17,6 +17,32 @@ def test_list_devices_empty(authenticated_client):
     assert response.get_json() == {"devices": []}
 
 
+def test_rollout_status_empty_project_and_never_seen(authenticated_client, project, make_device):
+    endpoint = "/api/v1/devices/rollout-status"
+    response = authenticated_client.get(endpoint, query_string={"project_name": project.name})
+    assert response.status_code == 200
+    assert response.get_json()["devices"] == []
+    assert response.get_json()["summary"]["total"] == 0
+
+    device = make_device(project_id=project.id)
+    response = authenticated_client.get(endpoint, query_string={"project_id": project.id})
+    row = response.get_json()["devices"][0]
+    assert row["uuid"] == device.uuid
+    assert row["version_status"] == "unknown"
+    assert row["current_version"] is row["desired_version"] is row["last_seen"] is row["stale"] is None
+    assert row["health"] is row["update_result"] is None
+
+
+@pytest.mark.parametrize("query,status", [
+    ({}, 400), ({"project_id": "abc"}, 400), ({"project_name": ""}, 400),
+    ({"project_id": "1", "project_name": "p"}, 400),
+    ({"project_id": "999999"}, 404), ({"project_name": "missing"}, 404),
+])
+def test_rollout_status_invalid_project_selector(authenticated_client, query, status):
+    response = authenticated_client.get("/api/v1/devices/rollout-status", query_string=query)
+    assert response.status_code == status
+
+
 def test_create_device(client, project, db):
     response = client.post(
         "/api/v1/devices",

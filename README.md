@@ -1124,6 +1124,7 @@ The limits can also be set in the `[parameters]` section of `config.toml`. Empty
 | `GET` | `/api/v1/devices?target_id=<id>` | Filter devices by target ID. Cannot be combined with `target_name`. |
 | `GET` | `/api/v1/devices?target_name=<name>` | Filter devices by target name. Cannot be combined with `target_id`. |
 | `GET` | `/api/v1/devices?current_version=<version>` | Filter devices by exact current-version string. |
+| `GET` | `/api/v1/devices/rollout-status?project_id=<id>` | Report rollout status for one project; alternatively use `project_name=<name>`. |
 | `POST` | `/api/v1/devices` | Create a device. Required JSON fields: `uuid`, `project_id`. Optional fields: `target_id`, `model`, `serial_number`, `current_version`, `channel`. |
 | `GET` | `/api/v1/devices/<id>` | Get a device. |
 | `PATCH` | `/api/v1/devices/<id>` | Update one or more of `project_id`, `target_id`, `model`, `serial_number`, `current_version`, and `channel`. |
@@ -1134,6 +1135,38 @@ The limits can also be set in the `[parameters]` section of `config.toml`. Empty
 | `GET` | `/api/v1/devices/<id>/check-ins` | List the device's recorded check-ins, newest first. |
 
 If `target_id` is omitted when creating a device, the default `Not defined` target is assigned.
+
+The rollout-status endpoint requires exactly one of `project_id` or `project_name`
+and the `devices.read` permission. It returns `400` for invalid selectors and
+`404` if the project does not exist. For example:
+
+```json
+{
+  "project": {"id": 1, "name": "smart_home"},
+  "devices": [{
+    "id": 1,
+    "uuid": "11111111-2222-4333-8444-555555666666",
+    "target_id": 1,
+    "target": "ESP32",
+    "channel": "stable",
+    "current_version": "1.0",
+    "desired_version": "2.0",
+    "version_status": "behind",
+    "last_seen": "2026-01-15T12:00:00+00:00",
+    "stale": false,
+    "health": "healthy",
+    "update_result": "failed",
+    "is_active": true
+  }],
+  "summary": {"total": 1, "current": 0, "behind": 1, "ahead": 0,
+              "unknown": 0, "stale": 0, "failed": 1}
+}
+```
+
+`last_seen` is an ISO 8601 UTC timestamp. A never-seen device has `null`
+`last_seen` and `stale`; other unavailable values are also `null`. The status
+and summary semantics match the CLI report, including disabled devices and
+overlapping stale and failed counts.
 
 Device channels are `stable`, `beta`, and `dev`. Migration 011 assigns `stable`
 to existing devices, and new devices default to `stable` when `channel` is

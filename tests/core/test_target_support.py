@@ -138,7 +138,7 @@ def test_rollout_status_missing_project(monkeypatch):
 
 
 def test_rollout_status_reports_independent_conditions(monkeypatch, caplog):
-    from ota_http_server.device import device_service
+    from ota_http_server.device import rollout_status
 
     now = datetime(2026, 1, 15, 12, 0, tzinfo=UTC)
 
@@ -147,7 +147,7 @@ def test_rollout_status_reports_independent_conditions(monkeypatch, caplog):
         def now(cls, tz=None):
             return now
 
-    monkeypatch.setattr(device_service, "datetime", FixedDatetime)
+    monkeypatch.setattr(rollout_status, "datetime", FixedDatetime)
     monkeypatch.setattr(sys, "argv", ["ota_http_server", "device", "rollout-status", "--name", "p"])
     cfg = Config()
     cfg.config = deepcopy(cfg.config)

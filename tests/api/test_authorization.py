@@ -29,6 +29,12 @@ def test_viewer_can_read_but_cannot_write(role_client):
     assert client.post("/api/v1/firmware").status_code == 403
 
 
+def test_rollout_status_requires_authentication_and_allows_viewer(app, role_client, project):
+    endpoint = f"/api/v1/devices/rollout-status?project_id={project.id}"
+    assert app.test_client().get(endpoint).status_code == 401
+    assert role_client("viewer").get(endpoint).status_code == 200
+
+
 def test_operator_can_manage_assigned_resources_but_not_delete(role_client, user):
     client = role_client("operator")
 
