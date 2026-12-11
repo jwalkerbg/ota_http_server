@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 from packaging.version import InvalidVersion, Version
 
-from ota_http_server.core.config import Config
+from ota_http_server.core.config import Config, DEVICE_STALE_AFTER_DAYS
 from ota_http_server.core.data_models import User, Project, Device, Column
 from ota_http_server.database.database_service import DatabaseService
 from ota_http_server.core.formatters import DeviceFormatter, DeviceListItemFormatter, TableFormatter
@@ -353,7 +353,7 @@ class DeviceService:
             seen = datetime.fromisoformat(received_at) if received_at else None
             if seen is not None:
                 seen = seen.replace(tzinfo=UTC) if seen.tzinfo is None else seen.astimezone(UTC)
-            stale = seen is not None and now - seen > timedelta(days=14)
+            stale = seen is not None and now - seen > timedelta(days=DEVICE_STALE_AFTER_DAYS)
             counts[status] += 1
             counts["stale"] += int(stale)
             counts["failed"] += int(update_result == "failed")

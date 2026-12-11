@@ -456,7 +456,8 @@ New device registrations require a valid UUIDv4. UUID text accepted by Python's
 version with the highest active firmware version matching its project, target
 and channel. Version status is `current`, `behind`, `ahead`, or `unknown`
 (no check-in, no matching firmware, or an invalid reported version). A device
-is stale when its last check-in was more than 14 days ago; a device that has
+is stale when its last check-in was more than 14 days ago (the
+`DEVICE_STALE_AFTER_DAYS` constant in `core/config.py`); a device that has
 never checked in has unknown staleness. The report shows the most recently
 reported health and the result of the latest update attempt, even if later
 check-ins did not include an update. Stale and failed counts can overlap the

@@ -146,6 +146,7 @@ class ConfigDict(TypedDict):
 # of truth for what roles exist.
 USER_ROLES = frozenset({"admin", "manager", "viewer", "operator"})
 FIRMWARE_CHANNELS = ("stable", "beta", "dev")
+DEVICE_STALE_AFTER_DAYS = 14
 _MIGRATIONS_DIR = Path(__file__).resolve().parent.parent / "database" / "migrations"
 
 class Config:
